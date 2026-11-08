@@ -33,6 +33,13 @@ public struct ThermostatBackupItem: Codable, Identifiable, Equatable {
     public var isBoost: Bool
     public var weeklySchedule: [DaySchedule]
     public var lastSyncedDate: Date?
+    public var roomName: String?
+    public var offsetTemperature: Double?
+    public var windowOpenTemperature: Double?
+    public var windowOpenDurationMinutes: Int?
+    public var comfortTemperature: Double?
+    public var ecoTemperature: Double?
+    public var firmwareVersion: String?
     
     public var displayName: String {
         if let custom = customName, !custom.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -50,7 +57,14 @@ public struct ThermostatBackupItem: Codable, Identifiable, Equatable {
         isManual: Bool = true,
         isBoost: Bool = false,
         weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek(),
-        lastSyncedDate: Date? = nil
+        lastSyncedDate: Date? = nil,
+        roomName: String? = nil,
+        offsetTemperature: Double? = 0.0,
+        windowOpenTemperature: Double? = 12.0,
+        windowOpenDurationMinutes: Int? = 15,
+        comfortTemperature: Double? = 21.0,
+        ecoTemperature: Double? = 17.0,
+        firmwareVersion: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -61,6 +75,13 @@ public struct ThermostatBackupItem: Codable, Identifiable, Equatable {
         self.isBoost = isBoost
         self.weeklySchedule = weeklySchedule
         self.lastSyncedDate = lastSyncedDate
+        self.roomName = roomName
+        self.offsetTemperature = offsetTemperature
+        self.windowOpenTemperature = windowOpenTemperature
+        self.windowOpenDurationMinutes = windowOpenDurationMinutes
+        self.comfortTemperature = comfortTemperature
+        self.ecoTemperature = ecoTemperature
+        self.firmwareVersion = firmwareVersion
     }
 }
 
@@ -74,6 +95,7 @@ public struct AppBackup: Codable, Identifiable, Equatable {
     public var targetDeviceName: String?
     public var targetDeviceId: UUID?
     public var items: [ThermostatBackupItem]
+    public var appSettings: AppSettings?
     public var appVersion: String
     public var isStoredInICloud: Bool
     
@@ -102,6 +124,7 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         targetDeviceName: String? = nil,
         targetDeviceId: UUID? = nil,
         items: [ThermostatBackupItem],
+        appSettings: AppSettings? = nil,
         appVersion: String = AppVersion.fullString,
         isStoredInICloud: Bool = true
     ) {
@@ -113,6 +136,7 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         self.targetDeviceName = targetDeviceName
         self.targetDeviceId = targetDeviceId
         self.items = items
+        self.appSettings = appSettings
         self.appVersion = appVersion
         self.isStoredInICloud = isStoredInICloud
     }

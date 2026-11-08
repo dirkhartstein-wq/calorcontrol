@@ -56,6 +56,7 @@ public struct DiscoveredDevice: Identifiable, Equatable {
     public var peripheral: CBPeripheral?
     public var name: String
     public var customName: String?
+    public var roomName: String?
     public var rssi: Int
     public var lastSeen: Date
     public var isPairingCandidate: Bool
@@ -122,6 +123,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     // Persistenz-Schlüssel
     private let customNamesKey = "ThermostatCustomNames"
+    private let customRoomsKey = "ThermostatCustomRooms"
     private let savedThermostatsKey = "SavedThermostatsState"
     private let deletedDevicesKey = "ThermostatDeletedIds"
     
@@ -216,6 +218,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     public func loadPersistedDevicesIntoList() {
         let savedStates = loadSavedStates()
         let customNames = loadCustomNames()
+        let customRooms = loadRoomNames()
         
         var loaded: [DiscoveredDevice] = []
         let allIds = Set(savedStates.keys).union(customNames.keys)
@@ -239,6 +242,7 @@ public class ThermostatManager: NSObject, ObservableObject {
             }
             
             let custom = customNames[idStr] ?? state?.customName
+            let room = customRooms[idStr] ?? state?.roomName
             
             // Wenn benannte Räume existieren, unbenannte "CC-RT-BLE" Scan-Leichen NICHT in die Raumliste laden!
             if hasNamedDevices && (custom == nil || custom?.trimmingCharacters(in: .whitespaces).isEmpty == true) {
@@ -250,6 +254,7 @@ public class ThermostatManager: NSObject, ObservableObject {
                 peripheral: nil,
                 name: state?.name ?? "CC-RT-BLE",
                 customName: custom,
+                roomName: room,
                 rssi: state?.rssi ?? -75,
                 lastSeen: state?.lastUpdated ?? Date.distantPast,
                 isPairingCandidate: false,
@@ -263,7 +268,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         
         self.discoveredDevices = loaded
-        sortDevicesAlphabetically()
+        sortDevices()
     }
     
     // MARK: - Duale Persistenz (Keychain + UserDefaults)
@@ -281,6 +286,47 @@ public class ThermostatManager: NSObject, ObservableObject {
             return dict
         }
         return UserDefaults.standard.dictionary(forKey: customNamesKey) as? [String: String] ?? [:]
+    }
+    
+    public func saveRoomNames(_ dict: [String: String]) {
+        UserDefaults.standard.set(dict, forKey: customRoomsKey)
+        if let data = try? JSONEncoder().encode(dict) {
+            KeychainStore.shared.save(key: customRoomsKey, data: data)
+        }
+    }
+    
+    public func loadRoomNames() -> [String: String] {
+        if let data = KeychainStore.shared.load(key: customRoomsKey),
+           let dict = try? JSONDecoder().decode([String: String].self, from: data) {
+            return dict
+        }
+        return UserDefaults.standard.dictionary(forKey: customRoomsKey) as? [String: String] ?? [:]
+    }
+    
+    public func setRoomName(id: UUID, newRoom: String?) {
+        let trimmed = newRoom?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var dict = loadRoomNames()
+        if let t = trimmed, !t.isEmpty {
+            dict[id.uuidString] = t
+        } else {
+            dict.removeValue(forKey: id.uuidString)
+        }
+        saveRoomNames(dict)
+        
+        let finalRoom = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        if let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].roomName = finalRoom
+        }
+        if thermostat?.id == id {
+            thermostat?.roomName = finalRoom
+        }
+        sortDevices()
+        saveCurrentState()
+    }
+    
+    public func roomName(for id: UUID) -> String? {
+        let dict = loadRoomNames()
+        return dict[id.uuidString]
     }
     
     private func saveSavedStates(_ dict: [String: Data]) {
@@ -469,10 +515,41 @@ public class ThermostatManager: NSObject, ObservableObject {
         AppLogger.shared.log("BLE", "Thermostat '\(unassigned.id.uuidString.prefix(8))' erfolgreich Raum '\(roomName)' zugewiesen.")
     }
     
-    private func sortDevicesAlphabetically() {
-        discoveredDevices.sort {
-            $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
+    public func sortDevices() {
+        let option = AppSettingsManager.shared.settings.sortOption
+        switch option {
+        case .nameAsc:
+            discoveredDevices.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        case .nameDesc:
+            discoveredDevices.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedDescending }
+        case .room:
+            discoveredDevices.sort { d1, d2 in
+                let r1 = d1.roomName ?? "ZZZ_Ohne_Raum"
+                let r2 = d2.roomName ?? "ZZZ_Ohne_Raum"
+                if r1 != r2 {
+                    return r1.localizedStandardCompare(r2) == .orderedAscending
+                }
+                return d1.displayName.localizedStandardCompare(d2.displayName) == .orderedAscending
+            }
+        case .custom:
+            let customOrder = AppSettingsManager.shared.settings.customSortOrder
+            if !customOrder.isEmpty {
+                discoveredDevices.sort { d1, d2 in
+                    let idx1 = customOrder.firstIndex(of: d1.id.uuidString) ?? 9999
+                    let idx2 = customOrder.firstIndex(of: d2.id.uuidString) ?? 9999
+                    if idx1 != idx2 {
+                        return idx1 < idx2
+                    }
+                    return d1.displayName.localizedStandardCompare(d2.displayName) == .orderedAscending
+                }
+            } else {
+                discoveredDevices.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+            }
         }
+    }
+    
+    public func sortDevicesAlphabetically() {
+        sortDevices()
     }
     
     // MARK: - Sicherung & Wiederherstellung (Backup & Restore)
@@ -482,6 +559,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         var items: [ThermostatBackupItem] = []
         let savedStates = loadSavedStates()
         let customNames = loadCustomNames()
+        let customRooms = loadRoomNames()
         let allIds = Set(savedStates.keys).union(customNames.keys)
         
         for idStr in allIds {
@@ -511,7 +589,14 @@ public class ThermostatManager: NSObject, ObservableObject {
                 isManual: manual,
                 isBoost: boost,
                 weeklySchedule: sched,
-                lastSyncedDate: lastSync
+                lastSyncedDate: lastSync,
+                roomName: state?.roomName ?? customRooms[idStr],
+                offsetTemperature: state?.offsetTemperature,
+                windowOpenTemperature: state?.windowOpenTemperature,
+                windowOpenDurationMinutes: state?.windowOpenDurationMinutes,
+                comfortTemperature: state?.comfortTemperature,
+                ecoTemperature: state?.ecoTemperature,
+                firmwareVersion: state?.firmwareVersion
             )
             items.append(item)
         }
@@ -524,6 +609,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     public func exportSingleThermostatForBackup(id: UUID) -> ThermostatBackupItem? {
         let saved = loadSavedState(for: id)
         let custom = customName(for: id)
+        let room = roomName(for: id)
         let name = saved?.name ?? "CC-RT-BLE"
         let targetTemp = saved?.targetTemperature ?? 20.0
         let valve = saved?.valvePosition ?? 0
@@ -540,7 +626,14 @@ public class ThermostatManager: NSObject, ObservableObject {
             isManual: manual,
             isBoost: boost,
             weeklySchedule: sched,
-            lastSyncedDate: saved?.lastSyncedDate
+            lastSyncedDate: saved?.lastSyncedDate,
+            roomName: room ?? saved?.roomName,
+            offsetTemperature: saved?.offsetTemperature,
+            windowOpenTemperature: saved?.windowOpenTemperature,
+            windowOpenDurationMinutes: saved?.windowOpenDurationMinutes,
+            comfortTemperature: saved?.comfortTemperature,
+            ecoTemperature: saved?.ecoTemperature,
+            firmwareVersion: saved?.firmwareVersion
         )
     }
     
@@ -556,6 +649,12 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         saveCustomNames(names)
         
+        var rooms = loadRoomNames()
+        if let r = item.roomName, !r.isEmpty {
+            rooms[idStr] = r
+            saveRoomNames(rooms)
+        }
+        
         var states = loadSavedStates()
         let t = Thermostat(
             id: item.id,
@@ -565,6 +664,13 @@ public class ThermostatManager: NSObject, ObservableObject {
             valvePosition: item.valvePosition,
             isManual: item.isManual,
             isBoost: item.isBoost,
+            roomName: item.roomName,
+            offsetTemperature: item.offsetTemperature ?? 0.0,
+            windowOpenTemperature: item.windowOpenTemperature ?? 12.0,
+            windowOpenDurationMinutes: item.windowOpenDurationMinutes ?? 15,
+            comfortTemperature: item.comfortTemperature ?? 21.0,
+            ecoTemperature: item.ecoTemperature ?? 17.0,
+            firmwareVersion: item.firmwareVersion,
             lastSyncedDate: item.lastSyncedDate,
             weeklySchedule: item.weeklySchedule
         )
@@ -590,6 +696,7 @@ public class ThermostatManager: NSObject, ObservableObject {
             }
             saveSavedStates([:])
             saveCustomNames([:])
+            saveRoomNames([:])
             deletedDeviceIds.removeAll()
             saveDeletedDevices()
             discoveredDevices.removeAll()
@@ -598,6 +705,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         
         var names = loadCustomNames()
+        var rooms = loadRoomNames()
         var states = loadSavedStates()
         
         for item in backup.items {
@@ -606,6 +714,9 @@ public class ThermostatManager: NSObject, ObservableObject {
             
             if let custom = item.customName, !custom.isEmpty {
                 names[idStr] = custom
+            }
+            if let r = item.roomName, !r.isEmpty {
+                rooms[idStr] = r
             }
             
             let t = Thermostat(
@@ -616,6 +727,13 @@ public class ThermostatManager: NSObject, ObservableObject {
                 valvePosition: item.valvePosition,
                 isManual: item.isManual,
                 isBoost: item.isBoost,
+                roomName: item.roomName,
+                offsetTemperature: item.offsetTemperature ?? 0.0,
+                windowOpenTemperature: item.windowOpenTemperature ?? 12.0,
+                windowOpenDurationMinutes: item.windowOpenDurationMinutes ?? 15,
+                comfortTemperature: item.comfortTemperature ?? 21.0,
+                ecoTemperature: item.ecoTemperature ?? 17.0,
+                firmwareVersion: item.firmwareVersion,
                 lastSyncedDate: item.lastSyncedDate,
                 weeklySchedule: item.weeklySchedule
             )
@@ -625,8 +743,16 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         
         saveCustomNames(names)
+        saveRoomNames(rooms)
         saveSavedStates(states)
         saveDeletedDevices()
+        
+        // App- und Designeinstellungen wiederherstellen (falls in Sicherung enthalten)
+        if let restoredSettings = backup.appSettings {
+            AppSettingsManager.shared.settings = restoredSettings
+            AppLogger.shared.log("RESTORE", "Persönliche App-Einstellungen erfolgreich aus Sicherung übernommen")
+        }
+        
         loadPersistedDevicesIntoList()
         
         // Erstes Gerät als Standard auswählen, falls keines aktiv
@@ -901,6 +1027,73 @@ public class ThermostatManager: NSObject, ObservableObject {
         
         statusMessage = locked ? "Tastensperre aktiv" : "Tastensperre aus"
         sendBytes(payload)
+    }
+    
+    /// Temperatur-Offset (-3.5°C bis +3.5°C in 0.5°C Schritten) per 0x13 setzen
+    public func setOffsetTemperature(_ offset: Double) {
+        let clamped = min(3.5, max(-3.5, (round(offset * 2.0) / 2.0)))
+        let offsetVal = UInt8(round((clamped + 3.5) * 2.0))
+        thermostat?.offsetTemperature = clamped
+        saveCurrentState()
+        
+        statusMessage = "Setze Offset \(String(format: "%+.1f", clamped))°C..."
+        AppLogger.shared.log("CMD", "Sende Offset \(clamped)°C (Byte: 0x\(String(format: "%02X", offsetVal)))")
+        sendBytes([0x13, offsetVal])
+        schedulePostCommandQueries()
+    }
+    
+    /// Fenster-Auf-Erkennung konfigurieren per 0x14: Absenktemperatur (5-30°C) & Dauer (5-60 Min)
+    public func setWindowOpenConfig(temperature: Double, durationMinutes: Int) {
+        let clampedTemp = min(30.0, max(5.0, temperature))
+        let clampedMinutes = min(60, max(5, (durationMinutes / 5) * 5))
+        let tempVal = UInt8(round(clampedTemp * 2.0))
+        let durationBlocks = UInt8(clampedMinutes / 5)
+        
+        thermostat?.windowOpenTemperature = clampedTemp
+        thermostat?.windowOpenDurationMinutes = clampedMinutes
+        saveCurrentState()
+        
+        statusMessage = "Setze Fenster-Auf (\(String(format: "%.1f", clampedTemp))°C, \(clampedMinutes) Min)..."
+        AppLogger.shared.log("CMD", "Sende Fenster-Auf: \(clampedTemp)°C, \(clampedMinutes) Min (Blocks: \(durationBlocks))")
+        sendBytes([0x14, tempVal, durationBlocks])
+        schedulePostCommandQueries()
+    }
+    
+    /// Komfort- und Eco-Temperaturen im internen Speicher des Thermostats ablegen (0x11)
+    public func setComfortEcoConfig(comfort: Double, eco: Double) {
+        let clampedComfort = min(30.0, max(5.0, comfort))
+        let clampedEco = min(30.0, max(5.0, eco))
+        let comfortVal = UInt8(round(clampedComfort * 2.0))
+        let ecoVal = UInt8(round(clampedEco * 2.0))
+        
+        thermostat?.comfortTemperature = clampedComfort
+        thermostat?.ecoTemperature = clampedEco
+        saveCurrentState()
+        
+        statusMessage = "Speichere Komfort (\(String(format: "%.1f", clampedComfort))°) & Eco (\(String(format: "%.1f", clampedEco))°)..."
+        AppLogger.shared.log("CMD", "Sende Komfort/Eco Schwellen: Komfort=\(clampedComfort)°C, Eco=\(clampedEco)°C")
+        sendBytes([0x11, comfortVal, ecoVal])
+        schedulePostCommandQueries()
+    }
+    
+    /// Schnelle Temperatur-Verstellung direkt auf dem Dashboard (mit Taptic Feedback)
+    public func adjustTemperature(for deviceId: UUID, by delta: Double) {
+        AppSettingsManager.shared.triggerHapticFeedback()
+        if let idx = discoveredDevices.firstIndex(where: { $0.id == deviceId }) {
+            let current = discoveredDevices[idx].lastTemperature ?? 20.0
+            let target = min(30.0, max(4.5, (round((current + delta) * 2.0) / 2.0)))
+            discoveredDevices[idx].lastTemperature = target
+            
+            // Wenn bereits verbunden, sofort Sollwert setzen
+            if isConnected && connectedPeripheral?.identifier == deviceId {
+                setTemperature(target)
+            } else {
+                selectAndConnect(to: discoveredDevices[idx])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                    self?.setTemperature(target)
+                }
+            }
+        }
     }
     
     /// Fragt das Tages-Heizprogramm per 0x20 vom Thermostat ab

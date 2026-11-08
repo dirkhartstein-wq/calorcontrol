@@ -136,6 +136,7 @@ public final class BackupManager: ObservableObject {
             createdAt: Date(),
             scope: .allDevices,
             items: items,
+            appSettings: AppSettingsManager.shared.settings,
             appVersion: AppVersion.fullString,
             isStoredInICloud: true
         )
@@ -264,7 +265,7 @@ public final class BackupManager: ObservableObject {
     
     public func exportBackupFileURL(backup: AppBackup) -> URL? {
         let tempDir = FileManager.default.temporaryDirectory
-        let fileURL = tempDir.appendingPathComponent("\(backup.id).calorbt")
+        let fileURL = tempDir.appendingPathComponent("CalorControl_\(backup.id).calorcontrol")
         if let data = try? JSONEncoder().encode(backup) {
             try? data.write(to: fileURL, options: .atomic)
             return fileURL

@@ -4,6 +4,7 @@ import CoreBluetooth
 public struct ContentView: View {
     @StateObject private var manager = ThermostatManager()
     @StateObject private var store = StoreManager.shared
+    @ObservedObject private var settingsManager = AppSettingsManager.shared
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     
     @State private var showingDetail = false
@@ -12,6 +13,7 @@ public struct ContentView: View {
     @State private var deviceToDelete: DiscoveredDevice? = nil
     @State private var showLogSheet = false
     @State private var showBackupSheet = false
+    @State private var showSettingsSheet = false
     @State private var showSupportedDevicesSheet = false
     @State private var showProUpgradeSheet = false
     @State private var showSupportMailSheet = false
@@ -47,6 +49,18 @@ public struct ContentView: View {
                                         Button("Nach Thermostaten suchen") { manager.startScan() }
                                     }
                                     Divider()
+                                    Button(action: {
+                                        settingsManager.settings.dashboardLayout = (settingsManager.settings.dashboardLayout == .cards ? .list : .cards)
+                                        settingsManager.saveSettings()
+                                    }) {
+                                        Label(
+                                            settingsManager.settings.dashboardLayout == .cards ? "Zu kompakter Liste wechseln" : "Zu Kacheln wechseln",
+                                            systemImage: settingsManager.settings.dashboardLayout == .cards ? "list.bullet" : "square.grid.2x2"
+                                        )
+                                    }
+                                    Button(action: { showSettingsSheet = true }) {
+                                        Label("Einstellungen & Design", systemImage: "gearshape")
+                                    }
                                     Button(action: { showBackupSheet = true }) {
                                         Label("Sicherungen & Synchronisation", systemImage: "arrow.triangle.2.circlepath.icloud")
                                     }
@@ -87,14 +101,23 @@ public struct ContentView: View {
                     )
                     .toolbar {
                         ToolbarItemGroup(placement: .navigationBarLeading) {
-                            Button(action: { showLogSheet = true }) {
-                                Image(systemName: "text.alignleft")
+                            Button(action: { showSettingsSheet = true }) {
+                                Image(systemName: "gearshape")
                             }
                             Button(action: { showBackupSheet = true }) {
                                 Image(systemName: "arrow.triangle.2.circlepath.icloud")
                             }
+                            Button(action: { showLogSheet = true }) {
+                                Image(systemName: "text.alignleft")
+                            }
                         }
-                        ToolbarItem(placement: .navigationBarTrailing) {
+                        ToolbarItemGroup(placement: .navigationBarTrailing) {
+                            Button(action: {
+                                settingsManager.settings.dashboardLayout = (settingsManager.settings.dashboardLayout == .cards ? .list : .cards)
+                                settingsManager.saveSettings()
+                            }) {
+                                Image(systemName: settingsManager.settings.dashboardLayout == .cards ? "list.bullet" : "square.grid.2x2")
+                            }
                             if manager.isScanning {
                                 ProgressView().scaleEffect(0.9)
                             } else {
@@ -111,6 +134,9 @@ public struct ContentView: View {
         }
         .sheet(isPresented: $showBackupSheet) {
             BackupView(manager: manager)
+        }
+        .sheet(isPresented: $showSettingsSheet) {
+            AppSettingsView()
         }
         .sheet(isPresented: $showSupportedDevicesSheet) {
             SupportedDevicesView()
@@ -336,6 +362,45 @@ public struct ContentView: View {
                         }
                     }
                     .padding(.vertical, 12)
+                } else if settingsManager.settings.dashboardLayout == .cards {
+                    ForEach(Array(manager.discoveredDevices.enumerated()), id: \.element.id) { index, device in
+                        let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
+                        ThermostatCardView(
+                            manager: manager,
+                            device: device,
+                            isLockedByPro: isLockedByPro,
+                            onSelect: {
+                                if isLockedByPro {
+                                    showProUpgradeSheet = true
+                                } else {
+                                    manager.selectAndConnect(to: device)
+                                    showingDetail = true
+                                }
+                            },
+                            onRename: {
+                                if isLockedByPro {
+                                    showProUpgradeSheet = true
+                                } else {
+                                    renameInput = device.customName ?? ""
+                                    renamingDevice = device
+                                }
+                            }
+                        )
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                deviceToDelete = device
+                            } label: {
+                                Label("Löschen", systemImage: "trash")
+                            }
+                        }
+                    }
+                    .onDelete { indexSet in
+                        for idx in indexSet {
+                            deviceToDelete = manager.discoveredDevices[idx]
+                        }
+                    }
                 } else {
                     ForEach(Array(manager.discoveredDevices.enumerated()), id: \.element.id) { index, device in
                         let isSelected = (manager.thermostat?.id == device.id)
@@ -537,6 +602,39 @@ public struct ContentView: View {
                             }
                         }
                         .padding(.vertical, 2)
+                    }
+                }
+            }
+            
+            // Darstellung & Personalisierung
+            Section(header: Text("Darstellung & Personalisierung")) {
+                Button(action: {
+                    showSettingsSheet = true
+                }) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.purple.opacity(0.14))
+                                .frame(width: 30, height: 30)
+                            Image(systemName: "slider.horizontal.3")
+                                .foregroundColor(.purple)
+                                .font(.caption)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Design & Einstellungen")
+                                .font(.subheadline)
+                                .foregroundColor(.primary)
+                            Text("\(settingsManager.settings.dashboardLayout.title) • \(settingsManager.settings.dialStyle.title) • \(settingsManager.settings.themeColor.title)")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundColor(Color(.tertiaryLabel))
                     }
                 }
             }

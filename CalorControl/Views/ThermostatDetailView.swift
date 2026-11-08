@@ -16,6 +16,7 @@ public struct ThermostatDetailView: View {
     @State private var showingAddSlotSheet: Bool = false
     @State private var showingTimeEditSheet: Bool = false
     @State private var activeSlotIndexForTimeEdit: Int = 0
+    @State private var showTemplateSheet: Bool = false
     
     // Sicherung & Wiederherstellung
     @State private var showBackupSuccessAlert: Bool = false
@@ -89,6 +90,22 @@ public struct ThermostatDetailView: View {
         .navigationTitle(manager.thermostat?.displayName ?? "Thermostat")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Button(action: {
+                    renameText = manager.thermostat?.displayName ?? ""
+                    isRenaming = true
+                }) {
+                    HStack(spacing: 4) {
+                        Text(manager.thermostat?.displayName ?? "Thermostat")
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Image(systemName: "pencil.circle")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Button(action: {
@@ -225,6 +242,13 @@ public struct ThermostatDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $showTemplateSheet) {
+            ScheduleTemplateView(
+                manager: manager,
+                currentDayIndex: selectedDay,
+                currentSlots: editingSlots
+            )
+        }
         .onAppear {
             let weekday = Calendar.current.component(.weekday, from: Date())
             let todayUIIndex = (weekday + 5) % 7 // 0=Mo, 1=Di ... 5=Sa, 6=So
@@ -270,6 +294,9 @@ public struct ThermostatDetailView: View {
             // Status-Header
             connectionHeader
             
+            // Raum-Zuordnung Chips
+            roomChipsSection
+            
             // Große Temperatur-Steuerung
             temperatureControl
             
@@ -281,6 +308,9 @@ public struct ThermostatDetailView: View {
             
             // Zusätzliche Aktionen & Status
             deviceStatusGrid
+            
+            // Hardware-Feineinstellungen (Offset, Fenster-Auf, Schwellen)
+            hardwareSettingsSection
             
             // Thermostat löschen
             Button(role: .destructive, action: {
@@ -366,67 +396,86 @@ public struct ThermostatDetailView: View {
     }
     
     private var temperatureControl: some View {
-        VStack(spacing: 16) {
-            Text("Solltemperatur")
-                .font(.subheadline.weight(.medium))
-                .foregroundColor(.secondary)
-            
-            HStack(spacing: 16) {
-                Button(action: {
-                    adjustTemperature(by: -0.5)
-                }) {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 44))
-                        .foregroundColor(.blue)
-                }
-                
-                VStack(spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(String(format: "%.1f", currentTemp))
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
-                            .foregroundColor(tempColor)
-                        Text("°C")
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .foregroundColor(tempColor.opacity(0.85))
+        Group {
+            if AppSettingsManager.shared.settings.dialStyle == .circular {
+                VStack(spacing: 8) {
+                    CircularTemperatureDial(
+                        temperature: $currentTemp,
+                        isEnabled: manager.isConnected
+                    ) { newTemp in
+                        manager.setTemperature(newTemp)
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
                 }
-                .frame(minWidth: 120, maxWidth: 170)
-                
-                Button(action: {
-                    adjustTemperature(by: 0.5)
-                }) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 44))
-                        .foregroundColor(.orange)
+                .padding(.vertical, 16)
+                .padding(.horizontal, 16)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(20)
+            } else {
+                VStack(spacing: 16) {
+                    Text("Solltemperatur")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(.secondary)
+                    
+                    HStack(spacing: 16) {
+                        Button(action: {
+                            adjustTemperature(by: -0.5)
+                        }) {
+                            Image(systemName: "minus.circle.fill")
+                                .font(.system(size: 44))
+                                .foregroundColor(.blue)
+                        }
+                        
+                        VStack(spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                Text(String(format: "%.1f", currentTemp))
+                                    .font(.system(size: 52, weight: .bold, design: .rounded))
+                                    .foregroundColor(tempColor)
+                                Text("°C")
+                                    .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                    .foregroundColor(tempColor.opacity(0.85))
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        }
+                        .frame(minWidth: 120, maxWidth: 170)
+                        
+                        Button(action: {
+                            adjustTemperature(by: 0.5)
+                        }) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 44))
+                                .foregroundColor(.orange)
+                        }
+                    }
+                    
+                    Slider(value: $currentTemp, in: 4.5...30.0, step: 0.5) { editing in
+                        if !editing {
+                            manager.setTemperature(currentTemp)
+                        }
+                    }
+                    .accentColor(tempColor)
+                    .padding(.horizontal, 8)
                 }
+                .padding(.vertical, 20)
+                .padding(.horizontal, 16)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(20)
             }
-            
-            Slider(value: $currentTemp, in: 4.5...30.0, step: 0.5) { editing in
-                if !editing {
-                    manager.setTemperature(currentTemp)
-                }
-            }
-            .accentColor(tempColor)
-            .padding(.horizontal, 8)
         }
-        .padding(.vertical, 20)
-        .padding(.horizontal, 16)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(20)
     }
     
     private var presetButtons: some View {
-        HStack(spacing: 10) {
+        let comfortVal = manager.thermostat?.comfortTemperature ?? 21.0
+        let ecoVal = manager.thermostat?.ecoTemperature ?? 17.0
+        return HStack(spacing: 10) {
             PresetButton(title: "Aus (4.5°)", icon: "power", color: .gray) {
                 setPreset(4.5)
             }
-            PresetButton(title: "Eco (17°)", icon: "leaf.fill", color: .green) {
-                setPreset(17.0)
+            PresetButton(title: "Eco (\(String(format: "%.1f", ecoVal))°)", icon: "leaf.fill", color: .green) {
+                setPreset(ecoVal)
             }
-            PresetButton(title: "Komfort (21°)", icon: "flame.fill", color: .orange) {
-                setPreset(21.0)
+            PresetButton(title: "Komfort (\(String(format: "%.1f", comfortVal))°)", icon: "flame.fill", color: .orange) {
+                setPreset(comfortVal)
             }
             PresetButton(title: "Max (30°)", icon: "sun.max.fill", color: .red) {
                 setPreset(30.0)
@@ -542,6 +591,245 @@ public struct ThermostatDetailView: View {
                     icon: (manager.thermostat?.isSummerTime ?? TimeZone.current.isDaylightSavingTime()) ? "sun.max.fill" : "snowflake",
                     color: (manager.thermostat?.isSummerTime ?? TimeZone.current.isDaylightSavingTime()) ? .orange : .blue
                 )
+                
+                StatusCard(
+                    title: "Firmware",
+                    value: manager.thermostat?.firmwareVersion ?? "v1.20",
+                    icon: "cpu",
+                    color: .secondary
+                )
+            }
+        }
+    }
+    
+    // MARK: - Raumzuordnung Chips
+    
+    private var roomChipsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Raumzuordnung")
+                .font(.headline)
+            
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    let rooms = ["Wohnzimmer", "Schlafzimmer", "Badezimmer", "Küche", "Kinderzimmer", "Büro", "Flur"]
+                    let currentRoom = manager.thermostat?.roomName
+                    
+                    ForEach(rooms, id: \.self) { room in
+                        let isSelected = (currentRoom == room)
+                        Button(action: {
+                            if let id = manager.thermostat?.id {
+                                manager.setRoomName(id: id, newRoom: isSelected ? nil : room)
+                            }
+                        }) {
+                            Text(room)
+                                .font(.caption.weight(isSelected ? .bold : .medium))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(isSelected ? Color.orange : Color(.secondarySystemBackground))
+                                .foregroundColor(isSelected ? .white : .primary)
+                                .cornerRadius(16)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Hardware Feineinstellungen (Offset, Fenster-Auf, Komfort/Eco)
+    
+    private var hardwareSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Geräte- & Hardware-Feineinstellungen")
+                .font(.headline)
+            
+            VStack(spacing: 14) {
+                // Temperatur-Offset
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label("Temperatur-Offset", systemImage: "thermometer.transmission")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(String(format: "%+.1f °C", manager.thermostat?.offsetTemperature ?? 0.0))
+                            .font(.subheadline.bold())
+                            .foregroundColor(.orange)
+                    }
+                    
+                    Text("Gleicht Abweichungen ab, wenn das Thermostat in einer Nische oder hinter Gardinen montiert ist.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    
+                    HStack(spacing: 12) {
+                        Button(action: {
+                            let cur = manager.thermostat?.offsetTemperature ?? 0.0
+                            manager.setOffsetTemperature(max(-3.5, cur - 0.5))
+                        }) {
+                            Image(systemName: "minus.circle")
+                                .font(.title3)
+                        }
+                        .disabled(!manager.isConnected || (manager.thermostat?.offsetTemperature ?? 0.0) <= -3.5)
+                        
+                        Slider(
+                            value: Binding(
+                                get: { manager.thermostat?.offsetTemperature ?? 0.0 },
+                                set: { manager.thermostat?.offsetTemperature = $0 }
+                            ),
+                            in: -3.5...3.5,
+                            step: 0.5
+                        ) { editing in
+                            if !editing {
+                                manager.setOffsetTemperature(manager.thermostat?.offsetTemperature ?? 0.0)
+                            }
+                        }
+                        .accentColor(.orange)
+                        .disabled(!manager.isConnected)
+                        
+                        Button(action: {
+                            let cur = manager.thermostat?.offsetTemperature ?? 0.0
+                            manager.setOffsetTemperature(min(3.5, cur + 0.5))
+                        }) {
+                            Image(systemName: "plus.circle")
+                                .font(.title3)
+                        }
+                        .disabled(!manager.isConnected || (manager.thermostat?.offsetTemperature ?? 0.0) >= 3.5)
+                    }
+                }
+                .padding(14)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(14)
+                
+                // Fenster-Auf-Erkennung
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label("Fenster-Auf-Erkennung", systemImage: "window.casement")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("\(String(format: "%.1f", manager.thermostat?.windowOpenTemperature ?? 12.0))°C • \(manager.thermostat?.windowOpenDurationMinutes ?? 15) Min")
+                            .font(.subheadline.bold())
+                            .foregroundColor(.teal)
+                    }
+                    
+                    Text("Regelt das Ventil bei Stoßlüften für die gewählte Dauer ab.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    
+                    HStack(spacing: 12) {
+                        Menu {
+                            ForEach([5, 10, 15, 20, 25, 30, 45, 60], id: \.self) { min in
+                                Button("\(min) Minuten") {
+                                    manager.setWindowOpenConfig(
+                                        temperature: manager.thermostat?.windowOpenTemperature ?? 12.0,
+                                        durationMinutes: min
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "clock")
+                                Text("\(manager.thermostat?.windowOpenDurationMinutes ?? 15) Min")
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.teal.opacity(0.12))
+                            .foregroundColor(.teal)
+                            .cornerRadius(8)
+                        }
+                        .disabled(!manager.isConnected)
+                        
+                        Menu {
+                            ForEach([8.0, 10.0, 12.0, 14.0, 16.0], id: \.self) { t in
+                                Button(String(format: "%.1f °C", t)) {
+                                    manager.setWindowOpenConfig(
+                                        temperature: t,
+                                        durationMinutes: manager.thermostat?.windowOpenDurationMinutes ?? 15
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "thermometer.snowflake")
+                                Text(String(format: "%.1f °C", manager.thermostat?.windowOpenTemperature ?? 12.0))
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.teal.opacity(0.12))
+                            .foregroundColor(.teal)
+                            .cornerRadius(8)
+                        }
+                        .disabled(!manager.isConnected)
+                    }
+                }
+                .padding(14)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(14)
+                
+                // Komfort- und Eco-Temperaturen
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label("Komfort (☀️) & Eco (🌙)", systemImage: "sun.and.horizon")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("☀️ \(String(format: "%.1f", manager.thermostat?.comfortTemperature ?? 21.0))° • 🌙 \(String(format: "%.1f", manager.thermostat?.ecoTemperature ?? 17.0))°")
+                            .font(.subheadline.bold())
+                            .foregroundColor(.orange)
+                    }
+                    
+                    Text("Individuelle Wohlfühl- und Absenktemperaturen für die Schnellwahltasten.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    
+                    HStack(spacing: 12) {
+                        Menu {
+                            ForEach([19.0, 20.0, 20.5, 21.0, 21.5, 22.0, 22.5, 23.0, 24.0], id: \.self) { c in
+                                Button(String(format: "Komfort: %.1f °C", c)) {
+                                    manager.setComfortEcoConfig(
+                                        comfort: c,
+                                        eco: manager.thermostat?.ecoTemperature ?? 17.0
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "flame.fill")
+                                Text("Komfort: \(String(format: "%.1f", manager.thermostat?.comfortTemperature ?? 21.0))°")
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.orange.opacity(0.15))
+                            .foregroundColor(.orange)
+                            .cornerRadius(8)
+                        }
+                        .disabled(!manager.isConnected)
+                        
+                        Menu {
+                            ForEach([15.0, 16.0, 16.5, 17.0, 17.5, 18.0, 18.5], id: \.self) { e in
+                                Button(String(format: "Eco: %.1f °C", e)) {
+                                    manager.setComfortEcoConfig(
+                                        comfort: manager.thermostat?.comfortTemperature ?? 21.0,
+                                        eco: e
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "leaf.fill")
+                                Text("Eco: \(String(format: "%.1f", manager.thermostat?.ecoTemperature ?? 17.0))°")
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.green.opacity(0.15))
+                            .foregroundColor(.green)
+                            .cornerRadius(8)
+                        }
+                        .disabled(!manager.isConnected)
+                    }
+                }
+                .padding(14)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(14)
             }
         }
     }
@@ -549,7 +837,23 @@ public struct ThermostatDetailView: View {
     // MARK: - Tab 2: Wochenprogramm (Schedule)
     
     private var scheduleView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 16) {
+            // Vorlagen & Kopiermaske öffnen Button
+            Button(action: {
+                showTemplateSheet = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "wand.and.stars")
+                    Text("Vorlagen & Kopiermaske öffnen")
+                }
+                .font(.subheadline.bold())
+                .foregroundColor(.orange)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(12)
+            }
+            
             // Wochentags-Auswahl (Mo..So)
             dayPickerBar
             

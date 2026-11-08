@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// Paywall / Vollversions-Ansicht für CalorControl Pro (Einmalkauf 3,99 € ab dem 2. Thermostat)
 public struct ProUpgradeView: View {
@@ -71,6 +72,13 @@ public struct ProUpgradeView: View {
                             color: .purple,
                             title: "Kein Abo • Keine Folgekosten",
                             subtitle: "Einmaliger Festpreis von \(store.displayPrice) – dauerhafte Freischaltung inklusive zukünftiger Updates."
+                        )
+                        
+                        featureRow(
+                            icon: "person.2.fill",
+                            color: .pink,
+                            title: "Inklusive Apple-Familienfreigabe",
+                            subtitle: "Einmal kaufen – automatisch mit bis zu 5 weiteren Familienmitgliedern in deinem Haushalt teilen."
                         )
                     }
                     .padding(20)
@@ -146,6 +154,16 @@ public struct ProUpgradeView: View {
                                     .padding(.vertical, 4)
                             }
                             .disabled(store.isPurchasing)
+                            
+                            Button(action: redeemOfferCode) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "giftcard")
+                                    Text("Gutscheincode einlösen")
+                                }
+                                .font(.footnote.weight(.medium))
+                                .foregroundColor(.orange)
+                                .padding(.vertical, 2)
+                            }
                         }
                         .padding(.horizontal)
                     }
@@ -218,5 +236,11 @@ public struct ProUpgradeView: View {
                     .foregroundColor(.secondary)
             }
         }
+    }
+    
+    private func redeemOfferCode() {
+        #if canImport(UIKit)
+        SKPaymentQueue.default().presentCodeRedemptionSheet()
+        #endif
     }
 }

@@ -23,6 +23,11 @@
 		11000014 /* StoreManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000017 /* StoreManager.swift */; };
 		11000015 /* ProUpgradeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000018 /* ProUpgradeView.swift */; };
 		11000016 /* SupportMailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000019 /* SupportMailView.swift */; };
+		11000017 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000020 /* AppSettings.swift */; };
+		11000018 /* CircularTemperatureDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000021 /* CircularTemperatureDial.swift */; };
+		11000019 /* ThermostatCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000022 /* ThermostatCardView.swift */; };
+		11000020 /* ScheduleTemplateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000023 /* ScheduleTemplateView.swift */; };
+		11000021 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000024 /* AppSettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +50,11 @@
 		22000017 /* StoreManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreManager.swift; sourceTree = "<group>"; };
 		22000018 /* ProUpgradeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProUpgradeView.swift; sourceTree = "<group>"; };
 		22000019 /* SupportMailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportMailView.swift; sourceTree = "<group>"; };
+		22000020 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		22000021 /* CircularTemperatureDial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularTemperatureDial.swift; sourceTree = "<group>"; };
+		22000022 /* ThermostatCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermostatCardView.swift; sourceTree = "<group>"; };
+		22000023 /* ScheduleTemplateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleTemplateView.swift; sourceTree = "<group>"; };
+		22000024 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +98,7 @@
 			children = (
 				22000002 /* Thermostat.swift */,
 				22000012 /* BackupModel.swift */,
+				22000020 /* AppSettings.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -109,6 +120,10 @@
 				22000014 /* BackupView.swift */,
 				22000018 /* ProUpgradeView.swift */,
 				22000019 /* SupportMailView.swift */,
+				22000021 /* CircularTemperatureDial.swift */,
+				22000022 /* ThermostatCardView.swift */,
+				22000023 /* ScheduleTemplateView.swift */,
+				22000024 /* AppSettingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -252,6 +267,11 @@
 				11000014 /* StoreManager.swift in Sources */,
 				11000015 /* ProUpgradeView.swift in Sources */,
 				11000016 /* SupportMailView.swift in Sources */,
+				11000017 /* AppSettings.swift in Sources */,
+				11000018 /* CircularTemperatureDial.swift in Sources */,
+				11000019 /* ThermostatCardView.swift in Sources */,
+				11000020 /* ScheduleTemplateView.swift in Sources */,
+				11000021 /* AppSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -369,7 +389,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -380,7 +400,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.8;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -396,7 +416,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -407,7 +427,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.8;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

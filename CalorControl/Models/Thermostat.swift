@@ -88,6 +88,15 @@ public struct Thermostat: Identifiable, Codable, Equatable {
     public var isLocked: Bool
     public var isDst: Bool // Sommerzeit
     
+    // Hardware-Feineinstellungen & Raumzuordnung (Version 1.2)
+    public var roomName: String?
+    public var offsetTemperature: Double = 0.0 // -3.5°C .. +3.5°C
+    public var windowOpenTemperature: Double = 12.0 // 5.0°C .. 30.0°C
+    public var windowOpenDurationMinutes: Int = 15 // 5 .. 60 Min.
+    public var comfortTemperature: Double = 21.0 // Sonne ☀️
+    public var ecoTemperature: Double = 17.0 // Mond 🌙
+    public var firmwareVersion: String?
+    
     public var lastUpdated: Date?
     public var lastSyncedDate: Date?
     public var weeklySchedule: [DaySchedule]
@@ -158,6 +167,13 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         isWindowOpen: Bool = false,
         isLocked: Bool = false,
         isDst: Bool = false,
+        roomName: String? = nil,
+        offsetTemperature: Double = 0.0,
+        windowOpenTemperature: Double = 12.0,
+        windowOpenDurationMinutes: Int = 15,
+        comfortTemperature: Double = 21.0,
+        ecoTemperature: Double = 17.0,
+        firmwareVersion: String? = nil,
         lastUpdated: Date? = nil,
         lastSyncedDate: Date? = nil,
         weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek()
@@ -175,8 +191,42 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         self.isWindowOpen = isWindowOpen
         self.isLocked = isLocked
         self.isDst = isDst
+        self.roomName = roomName
+        self.offsetTemperature = offsetTemperature
+        self.windowOpenTemperature = windowOpenTemperature
+        self.windowOpenDurationMinutes = windowOpenDurationMinutes
+        self.comfortTemperature = comfortTemperature
+        self.ecoTemperature = ecoTemperature
+        self.firmwareVersion = firmwareVersion
         self.lastUpdated = lastUpdated
         self.lastSyncedDate = lastSyncedDate
         self.weeklySchedule = weeklySchedule
+    }
+    
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        customName = try container.decodeIfPresent(String.self, forKey: .customName)
+        rssi = try container.decodeIfPresent(Int.self, forKey: .rssi) ?? -70
+        targetTemperature = try container.decode(Double.self, forKey: .targetTemperature)
+        valvePosition = try container.decode(Int.self, forKey: .valvePosition)
+        isManual = try container.decode(Bool.self, forKey: .isManual)
+        isBoost = try container.decode(Bool.self, forKey: .isBoost)
+        isHoliday = try container.decode(Bool.self, forKey: .isHoliday)
+        isLowBattery = try container.decode(Bool.self, forKey: .isLowBattery)
+        isWindowOpen = try container.decode(Bool.self, forKey: .isWindowOpen)
+        isLocked = try container.decode(Bool.self, forKey: .isLocked)
+        isDst = try container.decode(Bool.self, forKey: .isDst)
+        roomName = try container.decodeIfPresent(String.self, forKey: .roomName)
+        offsetTemperature = try container.decodeIfPresent(Double.self, forKey: .offsetTemperature) ?? 0.0
+        windowOpenTemperature = try container.decodeIfPresent(Double.self, forKey: .windowOpenTemperature) ?? 12.0
+        windowOpenDurationMinutes = try container.decodeIfPresent(Int.self, forKey: .windowOpenDurationMinutes) ?? 15
+        comfortTemperature = try container.decodeIfPresent(Double.self, forKey: .comfortTemperature) ?? 21.0
+        ecoTemperature = try container.decodeIfPresent(Double.self, forKey: .ecoTemperature) ?? 17.0
+        firmwareVersion = try container.decodeIfPresent(String.self, forKey: .firmwareVersion)
+        lastUpdated = try container.decodeIfPresent(Date.self, forKey: .lastUpdated)
+        lastSyncedDate = try container.decodeIfPresent(Date.self, forKey: .lastSyncedDate)
+        weeklySchedule = try container.decodeIfPresent([DaySchedule].self, forKey: .weeklySchedule) ?? DaySchedule.defaultWeek()
     }
 }
