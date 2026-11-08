@@ -18,6 +18,7 @@ public struct ContentView: View {
     @State private var showProUpgradeSheet = false
     @State private var showSupportMailSheet = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+    @State private var editMode: EditMode = .inactive
     
     // Erststart-Prüfung auf iCloud-Sicherung
     @State private var initialCloudBackup: AppBackup? = nil
@@ -346,7 +347,7 @@ public struct ContentView: View {
                 }
             }
             
-            Section(header: Text("Meine Thermostate (\(manager.discoveredDevices.count))")) {
+            Section {
                 if manager.discoveredDevices.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(manager.isScanning ? "Suche nach eQ-3 Thermostaten..." : "Keine Thermostate eingerichtet")
@@ -363,18 +364,21 @@ public struct ContentView: View {
                     }
                     .padding(.vertical, 12)
                 } else if settingsManager.settings.dashboardLayout == .cards {
-                    ForEach(Array(manager.discoveredDevices.enumerated()), id: \.element.id) { index, device in
+                    ForEach(manager.discoveredDevices) { device in
+                        let index = manager.discoveredDevices.firstIndex(where: { $0.id == device.id }) ?? 0
                         let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
                         ThermostatCardView(
                             manager: manager,
                             device: device,
                             isLockedByPro: isLockedByPro,
                             onSelect: {
-                                if isLockedByPro {
-                                    showProUpgradeSheet = true
-                                } else {
-                                    manager.selectAndConnect(to: device)
-                                    showingDetail = true
+                                if editMode != .active {
+                                    if isLockedByPro {
+                                        showProUpgradeSheet = true
+                                    } else {
+                                        manager.selectAndConnect(to: device)
+                                        showingDetail = true
+                                    }
                                 }
                             },
                             onRename: {
@@ -401,8 +405,12 @@ public struct ContentView: View {
                             deviceToDelete = manager.discoveredDevices[idx]
                         }
                     }
+                    .onMove { indices, newOffset in
+                        moveDevices(from: indices, to: newOffset)
+                    }
                 } else {
-                    ForEach(Array(manager.discoveredDevices.enumerated()), id: \.element.id) { index, device in
+                    ForEach(manager.discoveredDevices) { device in
+                        let index = manager.discoveredDevices.firstIndex(where: { $0.id == device.id }) ?? 0
                         let isSelected = (manager.thermostat?.id == device.id)
                         let isDeviceConnected = manager.isConnected && manager.connectedPeripheral?.identifier == device.id
                         let isDeviceConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == device.id
@@ -523,11 +531,13 @@ public struct ContentView: View {
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            if isLockedByPro {
-                                showProUpgradeSheet = true
-                            } else {
-                                manager.selectAndConnect(to: device)
-                                showingDetail = true
+                            if editMode != .active {
+                                if isLockedByPro {
+                                    showProUpgradeSheet = true
+                                } else {
+                                    manager.selectAndConnect(to: device)
+                                    showingDetail = true
+                                }
                             }
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -542,6 +552,29 @@ public struct ContentView: View {
                         for idx in indexSet {
                             deviceToDelete = manager.discoveredDevices[idx]
                         }
+                    }
+                    .onMove { indices, newOffset in
+                        moveDevices(from: indices, to: newOffset)
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Meine Thermostate (\(manager.discoveredDevices.count))")
+                    Spacer()
+                    if manager.discoveredDevices.count > 1 {
+                        Button(action: {
+                            withAnimation {
+                                editMode = (editMode == .active ? .inactive : .active)
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: editMode == .active ? "checkmark.circle.fill" : "arrow.up.arrow.down")
+                                Text(editMode == .active ? "Fertig" : "Anordnen")
+                            }
+                            .font(.caption.bold())
+                            .foregroundColor(.orange)
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }
@@ -862,9 +895,21 @@ public struct ContentView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .environment(\.editMode, $editMode)
         .refreshable {
             manager.startScan()
         }
+    }
+    
+    // MARK: - Reordering
+    
+    private func moveDevices(from source: IndexSet, to destination: Int) {
+        manager.discoveredDevices.move(fromOffsets: source, toOffset: destination)
+        let newOrder = manager.discoveredDevices.map { $0.id.uuidString }
+        settingsManager.settings.sortOption = .custom
+        settingsManager.settings.customSortOrder = newOrder
+        settingsManager.saveSettings()
+        settingsManager.triggerHapticFeedback()
     }
     
     // MARK: - Helpers für Betriebsmodus

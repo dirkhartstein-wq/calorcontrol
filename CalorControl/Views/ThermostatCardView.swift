@@ -9,6 +9,7 @@ public struct ThermostatCardView: View {
     var onRename: () -> Void
     
     @ObservedObject private var settingsManager = AppSettingsManager.shared
+    @Environment(\.editMode) private var editMode
     
     private var isConnected: Bool {
         manager.isConnected && manager.connectedPeripheral?.identifier == device.id
@@ -31,7 +32,11 @@ public struct ThermostatCardView: View {
     }
     
     public var body: some View {
-        Button(action: onSelect) {
+        Button(action: {
+            if editMode?.wrappedValue != .active {
+                onSelect()
+            }
+        }) {
             VStack(alignment: .leading, spacing: 14) {
                 // Obere Leiste: Raum & Status-Indikator
                 HStack(alignment: .top) {
@@ -51,19 +56,26 @@ public struct ThermostatCardView: View {
                     
                     Spacer()
                     
-                    // Verbindungs-Pille
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(isConnected ? Color.green : (isConnecting ? Color.orange : Color(.systemGray3)))
-                            .frame(width: 7, height: 7)
-                        Text(isConnected ? "Online" : (isConnecting ? "Verbinde..." : "Bereit"))
-                            .font(.caption2.weight(.medium))
-                            .foregroundColor(isConnected ? .green : (isConnecting ? .orange : .secondary))
+                    if editMode?.wrappedValue == .active {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.title3.bold())
+                            .foregroundColor(.secondary)
+                            .padding(.trailing, 4)
+                    } else {
+                        // Verbindungs-Pille
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isConnected ? Color.green : (isConnecting ? Color.orange : Color(.systemGray3)))
+                                .frame(width: 7, height: 7)
+                            Text(isConnected ? "Online" : (isConnecting ? "Verbinde..." : "Bereit"))
+                                .font(.caption2.weight(.medium))
+                                .foregroundColor(isConnected ? .green : (isConnecting ? .orange : .secondary))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color(.tertiarySystemFill))
+                        .cornerRadius(8)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color(.tertiarySystemFill))
-                    .cornerRadius(8)
                 }
                 
                 // Mittlerer Bereich: Große Temperatur & Quick-Wippe
@@ -98,7 +110,7 @@ public struct ThermostatCardView: View {
                     Spacer()
                     
                     // Quick-Action Temperatur-Wippe (– / +) direkt auf der Kachel!
-                    if settingsManager.settings.showQuickButtonsOnCard && !isLockedByPro {
+                    if settingsManager.settings.showQuickButtonsOnCard && !isLockedByPro && editMode?.wrappedValue != .active {
                         HStack(spacing: 8) {
                             Button(action: {
                                 manager.adjustTemperature(for: device.id, by: -0.5)
