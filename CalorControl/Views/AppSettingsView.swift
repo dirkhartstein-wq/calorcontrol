@@ -7,7 +7,9 @@ public struct AppSettingsView: View {
     @ObservedObject private var store = StoreManager.shared
     @Environment(\.presentationMode) var presentationMode
     
-    @State private var showRedeemSheetError: String? = nil
+    @State private var showOfferCodeRedemption: Bool = false
+    @State private var showRedeemOptionsDialog: Bool = false
+    @State private var showRedeemInfoAlert: Bool = false
     
     public init() {}
     
@@ -114,12 +116,51 @@ public struct AppSettingsView: View {
                 }
             }
         }
+        .offerCodeRedemption(isPresented: $showOfferCodeRedemption) { result in
+            Task {
+                await store.updatePurchasedStatus()
+            }
+        }
+        .confirmationDialog(
+            "Gutscheincode einlösen",
+            isPresented: $showRedeemOptionsDialog,
+            titleVisibility: .visible
+        ) {
+            Button("Eingabefeld in App öffnen") {
+                showOfferCodeRedemption = true
+                #if canImport(UIKit)
+                SKPaymentQueue.default().presentCodeRedemptionSheet()
+                #endif
+            }
+            Button("Im App Store einlösen") {
+                openAppStoreRedeem()
+            }
+            Button("Wie funktionieren Promo-Codes?", role: .none) {
+                showRedeemInfoAlert = true
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Löse einen von Apple bereitgestellten Aktions- oder Promo-Code für CalorControl Pro ein.")
+        }
+        .alert("Information zu Gutscheincodes", isPresented: $showRedeemInfoAlert) {
+            Button("Verstanden", role: .cancel) {}
+            Button("Im App Store öffnen") {
+                openAppStoreRedeem()
+            }
+        } message: {
+            Text("Entwickler können in App Store Connect bis zu 100 kostenlose Promo-Codes pro Version für Freunde, Familie und Tester generieren.\n\nDu kannst einen solchen Code entweder direkt hier über das iOS-Systemfenster oder im App Store (unter deinem Profil ➔ 'Code einlösen') eingeben.")
+        }
     }
     
-    /// Ruft das native StoreKit Offer Code Einlöse-Sheet auf
     private func redeemOfferCode() {
-        #if canImport(UIKit)
-        SKPaymentQueue.default().presentCodeRedemptionSheet()
-        #endif
+        showRedeemOptionsDialog = true
+    }
+    
+    private func openAppStoreRedeem() {
+        if let url = URL(string: "https://apps.apple.com/redeem?ctx=offercodes&id=6828769525") {
+            #if canImport(UIKit)
+            UIApplication.shared.open(url)
+            #endif
+        }
     }
 }
