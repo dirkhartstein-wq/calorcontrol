@@ -1,0 +1,182 @@
+import Foundation
+import CoreBluetooth
+
+/// Einzelnes Zeitfenster im Heizprofil (z.B. bis 06:00 Uhr auf 17.0°C)
+public struct ScheduleSlot: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var endHour: Int      // 0..24
+    public var endMinute: Int    // 0..59 (typisch 0, 10, 20, 30, 40, 50)
+    public var temperature: Double // 4.5..30.0
+    
+    public init(id: UUID = UUID(), endHour: Int, endMinute: Int = 0, temperature: Double) {
+        self.id = id
+        self.endHour = endHour
+        self.endMinute = endMinute
+        self.temperature = temperature
+    }
+    
+    /// Kodiert den Endzeitpunkt im 10-Minuten-Raster für das eQ-3 Protokoll (0..144 = 24:00)
+    public var timeValue: UInt8 {
+        let val = (endHour * 6) + (endMinute / 10)
+        return UInt8(min(144, max(0, val)))
+    }
+    
+    /// Kodiert die Zieltemperatur in 0.5°C Schritten (Temp * 2)
+    public var tempValue: UInt8 {
+        return UInt8(round(max(4.5, min(30.0, temperature)) * 2.0))
+    }
+    
+    public var formattedEndTime: String {
+        String(format: "%02d:%02d", endHour, endMinute)
+    }
+}
+
+/// Tagesprofil für einen Wochentag
+public struct DaySchedule: Identifiable, Codable, Equatable {
+    public var id: Int { dayIndex }
+    public var dayIndex: Int // 0=Mo, 1=Di, 2=Mi, 3=Do, 4=Fr, 5=Sa, 6=So
+    public var slots: [ScheduleSlot]
+    
+    public static let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+    public static let dayShortNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    
+    public var dayName: String {
+        guard dayIndex >= 0 && dayIndex < Self.dayNames.count else { return "Tag \(dayIndex)" }
+        return Self.dayNames[dayIndex]
+    }
+    
+    public var shortName: String {
+        guard dayIndex >= 0 && dayIndex < Self.dayShortNames.count else { return "\(dayIndex)" }
+        return Self.dayShortNames[dayIndex]
+    }
+    
+    public static func defaultSchedule(for dayIndex: Int) -> DaySchedule {
+        let isWeekend = (dayIndex == 5 || dayIndex == 6)
+        let morningHour = isWeekend ? 8 : 6
+        return DaySchedule(
+            dayIndex: dayIndex,
+            slots: [
+                ScheduleSlot(endHour: morningHour, endMinute: 0, temperature: 17.0),
+                ScheduleSlot(endHour: 22, endMinute: 0, temperature: 21.0),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 17.0)
+            ]
+        )
+    }
+    
+    public static func defaultWeek() -> [DaySchedule] {
+        (0..<7).map { defaultSchedule(for: $0) }
+    }
+}
+
+/// Modelliert den aktuellen Zustand eines eQ-3 / Eqiva CC-RT-BLE Thermostats
+public struct Thermostat: Identifiable, Codable, Equatable {
+    public let id: UUID
+    public var name: String
+    public var customName: String?
+    public var rssi: Int
+    
+    // Steuerbare Parameter
+    public var targetTemperature: Double
+    public var valvePosition: Int // 0 bis 100%
+    
+    // Betriebsmodi & Status-Flags
+    public var isManual: Bool
+    public var isBoost: Bool
+    public var isHoliday: Bool
+    public var isLowBattery: Bool
+    public var isWindowOpen: Bool
+    public var isLocked: Bool
+    public var isDst: Bool // Sommerzeit
+    
+    public var lastUpdated: Date?
+    public var lastSyncedDate: Date?
+    public var weeklySchedule: [DaySchedule]
+    
+    /// Ermittelt Sommerzeit vs. Winterzeit anhand der Zeitzone des Thermostats
+    public var isSummerTime: Bool {
+        TimeZone.current.isDaylightSavingTime(for: lastSyncedDate ?? Date())
+    }
+    
+    public var displayName: String {
+        if let custom = customName, !custom.trimmingCharacters(in: .whitespaces).isEmpty {
+            return custom
+        }
+        return name
+    }
+    
+    /// Gibt den tatsächlichen Ventilöffnungsgrad zurück (im Boost immer mindestens 80%)
+    public var effectiveValvePosition: Int {
+        if isBoost {
+            return valvePosition > 0 ? valvePosition : 80
+        }
+        return valvePosition
+    }
+    
+    /// Berechnet die laut Wochenprogramm aktuell erwartete Temperatur für ein Datum
+    public func scheduledTemperature(at date: Date = Date()) -> Double? {
+        let cal = Calendar.current
+        let weekday = cal.component(.weekday, from: date)
+        let uiDayIndex = (weekday + 5) % 7 // 0=Mo .. 6=So
+        guard let daySchedule = weeklySchedule.first(where: { $0.dayIndex == uiDayIndex }),
+              !daySchedule.slots.isEmpty else {
+            return nil
+        }
+        let hour = cal.component(.hour, from: date)
+        let minute = cal.component(.minute, from: date)
+        let currentMinutes = hour * 60 + minute
+        
+        for slot in daySchedule.slots {
+            let slotEndMinutes = slot.endHour * 60 + slot.endMinute
+            if currentMinutes < slotEndMinutes {
+                return slot.temperature
+            }
+        }
+        return daySchedule.slots.last?.temperature
+    }
+    
+    /// Gibt die aktuell gültige Solltemperatur zurück (berücksichtigt im Auto-Modus live das Wochenprogramm)
+    public var currentEffectiveTemperature: Double {
+        if !isManual && !isBoost && !isHoliday {
+            if let schedTemp = scheduledTemperature() {
+                return schedTemp
+            }
+        }
+        return targetTemperature
+    }
+    
+    public init(
+        id: UUID,
+        name: String = "eQ-3 Thermostat",
+        customName: String? = nil,
+        rssi: Int = -70,
+        targetTemperature: Double = 20.0,
+        valvePosition: Int = 0,
+        isManual: Bool = true,
+        isBoost: Bool = false,
+        isHoliday: Bool = false,
+        isLowBattery: Bool = false,
+        isWindowOpen: Bool = false,
+        isLocked: Bool = false,
+        isDst: Bool = false,
+        lastUpdated: Date? = nil,
+        lastSyncedDate: Date? = nil,
+        weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek()
+    ) {
+        self.id = id
+        self.name = name
+        self.customName = customName
+        self.rssi = rssi
+        self.targetTemperature = targetTemperature
+        self.valvePosition = valvePosition
+        self.isManual = isManual
+        self.isBoost = isBoost
+        self.isHoliday = isHoliday
+        self.isLowBattery = isLowBattery
+        self.isWindowOpen = isWindowOpen
+        self.isLocked = isLocked
+        self.isDst = isDst
+        self.lastUpdated = lastUpdated
+        self.lastSyncedDate = lastSyncedDate
+        self.weeklySchedule = weeklySchedule
+    }
+}

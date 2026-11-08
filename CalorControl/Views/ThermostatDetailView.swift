@@ -1,0 +1,1298 @@
+import SwiftUI
+
+public struct ThermostatDetailView: View {
+    @ObservedObject var manager: ThermostatManager
+    @Environment(\.presentationMode) var presentationMode
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    
+    @State private var currentTemp: Double = 20.0
+    @State private var selectedTab: Int = 0 // 0 = Steuerung, 1 = Wochenprogramm
+    @State private var isRenaming: Bool = false
+    @State private var renameText: String = ""
+    @State private var selectedDay: Int = 0 // 0 = Mo, 1 = Di, ... 6 = So
+    @State private var editingSlots: [ScheduleSlot] = []
+    @State private var showDeleteAlert: Bool = false
+    @State private var showLogSheet: Bool = false
+    @State private var showingAddSlotSheet: Bool = false
+    @State private var showingTimeEditSheet: Bool = false
+    @State private var activeSlotIndexForTimeEdit: Int = 0
+    
+    // Sicherung & Wiederherstellung
+    @State private var showBackupSuccessAlert: Bool = false
+    @State private var backupSuccessMessage: String = ""
+    @State private var showDeviceRestoreSheet: Bool = false
+    @State private var showRestoreSuccessAlert: Bool = false
+    @State private var restoreSuccessMessage: String = ""
+    
+    public init(manager: ThermostatManager) {
+        self.manager = manager
+    }
+    
+    public var body: some View {
+        GeometryReader { geometry in
+            let availableWidth = geometry.size.width
+            // Querformat / Breitbild (z.B. iPad mini, Air, Pro 11" & Pro 12,9"/13" im Querformat >= 700 pt): Nebeneinander auf EINER Seite!
+            // Hochformat / Kompakt (< 700 pt, z.B. iPad im Hochformat, Split-Screen & alle iPhones inkl. SE/mini/11/Max): Tab-Umschalter
+            Group {
+                if availableWidth >= 700 {
+                    ScrollView {
+                        HStack(alignment: .top, spacing: availableWidth >= 900 ? 32 : 20) {
+                            // Linke Spalte: Live-Status & Steuerung (inkl. direkter Solltemperatur)
+                            VStack(spacing: 20) {
+                                controlView
+                            }
+                            .frame(minWidth: 320, idealWidth: 420, maxWidth: 480)
+                            
+                            Divider()
+                                .padding(.vertical, 8)
+                            
+                            // Rechte Spalte: Wochenprogramm direkt auf derselben Seite
+                            VStack(spacing: 20) {
+                                scheduleView
+                            }
+                            .frame(minWidth: 320, maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, availableWidth >= 900 ? 28 : 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 28)
+                    }
+                } else {
+                    // Hochformat: Kompakte & saubere Ansicht mit Segmented Switcher
+                    VStack(spacing: 0) {
+                        Picker("", selection: $selectedTab) {
+                            Text("Steuerung").tag(0)
+                            Text("Wochenprogramm").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 12)
+                        
+                        ScrollView {
+                            if selectedTab == 0 {
+                                controlView
+                            } else {
+                                scheduleView
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .refreshable {
+            if manager.isConnected {
+                manager.syncClockAndQueryStatus()
+                manager.querySchedule(dayIndex: selectedDay)
+            }
+        }
+        .navigationTitle(manager.thermostat?.displayName ?? "Thermostat")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    Button(action: {
+                        renameText = manager.thermostat?.displayName ?? ""
+                        isRenaming = true
+                    }) {
+                        Label("Umbenennen", systemImage: "pencil")
+                    }
+                    
+                    Section {
+                        Button(action: {
+                            if let t = manager.thermostat,
+                               let item = manager.exportSingleThermostatForBackup(id: t.id) {
+                                let backup = BackupManager.shared.createSingleDeviceBackup(item: item)
+                                backupSuccessMessage = "Sicherung '\(backup.id)' für '\(item.displayName)' erfolgreich erstellt (Lokal & iCloud)."
+                                showBackupSuccessAlert = true
+                            }
+                        }) {
+                            Label("Dieses Gerät sichern", systemImage: "arrow.triangle.2.circlepath.icloud")
+                        }
+                        
+                        Button(action: {
+                            showDeviceRestoreSheet = true
+                        }) {
+                            Label("Aus Sicherung wiederherstellen", systemImage: "arrow.counterclockwise.icloud")
+                        }
+                    }
+                    
+                    Button(action: {
+                        showLogSheet = true
+                    }) {
+                        Label("Diagnoselog", systemImage: "text.alignleft")
+                    }
+                    
+                    if manager.isConnected {
+                        Button(action: {
+                            manager.disconnect()
+                        }) {
+                            Label("Trennen", systemImage: "bolt.slash")
+                        }
+                    }
+                    
+                    Button(role: .destructive, action: {
+                        showDeleteAlert = true
+                    }) {
+                        Label("Löschen", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                }
+            }
+        }
+        .sheet(isPresented: $showDeviceRestoreSheet) {
+            if let t = manager.thermostat {
+                SingleDeviceRestoreSheet(
+                    thermostatId: t.id,
+                    thermostatName: t.displayName,
+                    manager: manager
+                ) { msg in
+                    restoreSuccessMessage = msg
+                    showRestoreSuccessAlert = true
+                }
+            }
+        }
+        .alert("Sicherung gespeichert", isPresented: $showBackupSuccessAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(backupSuccessMessage)
+        }
+        .alert("Wiederhergestellt", isPresented: $showRestoreSuccessAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(restoreSuccessMessage)
+        }
+        .sheet(isPresented: $showLogSheet) {
+            LogView()
+        }
+        .alert("Thermostat umbenennen", isPresented: $isRenaming) {
+            TextField("z.B. Wohnzimmer, Küche...", text: $renameText)
+            Button("Abbrechen", role: .cancel) {}
+            Button("Speichern") {
+                if let id = manager.thermostat?.id {
+                    manager.renameThermostat(id: id, newName: renameText)
+                }
+            }
+        } message: {
+            Text("Vergib einen eindeutigen Raum- oder Gerätenamen:")
+        }
+        .alert("Thermostat löschen", isPresented: $showDeleteAlert) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Löschen", role: .destructive) {
+                if let id = manager.thermostat?.id {
+                    manager.deleteDevice(id: id)
+                    presentationMode.wrappedValue.dismiss()
+                }
+            }
+        } message: {
+            Text("Möchtest du '\(manager.thermostat?.displayName ?? "dieses Thermostat")' wirklich aus der App entfernen?")
+        }
+        .sheet(isPresented: $showingAddSlotSheet) {
+            let startH = (editingSlots.count >= 2) ? editingSlots[editingSlots.count - 2].endHour : 8
+            let startM = (editingSlots.count >= 2) ? editingSlots[editingSlots.count - 2].endMinute : 0
+            AddSlotSheet(
+                isPresented: $showingAddSlotSheet,
+                startHour: min(23, startH),
+                startMinute: startM,
+                endHour: min(24, startH + 4),
+                endMinute: 0,
+                temperature: 20.5
+            ) { endH, endM, temp in
+                handleAddSlot(endHour: endH, endMinute: endM, temperature: temp)
+            }
+        }
+        .sheet(isPresented: $showingTimeEditSheet) {
+            if activeSlotIndexForTimeEdit < editingSlots.count - 1 {
+                let slot = editingSlots[activeSlotIndexForTimeEdit]
+                let prevEndH = (activeSlotIndexForTimeEdit == 0) ? 0 : editingSlots[activeSlotIndexForTimeEdit - 1].endHour
+                let prevEndM = (activeSlotIndexForTimeEdit == 0) ? 0 : editingSlots[activeSlotIndexForTimeEdit - 1].endMinute
+                let minH = prevEndM >= 50 ? prevEndH + 1 : prevEndH
+                let minM = prevEndM >= 50 ? 0 : (prevEndM + 10)
+                
+                SlotTimeEditSheet(
+                    isPresented: $showingTimeEditSheet,
+                    slotIndex: activeSlotIndexForTimeEdit,
+                    minHour: min(23, minH),
+                    minMinute: minM,
+                    maxHour: 23,
+                    maxMinute: 50,
+                    selectedHour: slot.endHour,
+                    selectedMinute: slot.endMinute
+                ) { newH, newM in
+                    updateSlotTime(index: activeSlotIndexForTimeEdit, newHour: newH, newMinute: newM)
+                }
+            }
+        }
+        .onAppear {
+            let weekday = Calendar.current.component(.weekday, from: Date())
+            let todayUIIndex = (weekday + 5) % 7 // 0=Mo, 1=Di ... 5=Sa, 6=So
+            selectedDay = todayUIIndex
+            
+            if let t = manager.thermostat {
+                currentTemp = t.targetTemperature
+            }
+            loadSchedule(for: todayUIIndex)
+            if manager.isConnected {
+                manager.syncClockAndQueryStatus()
+                manager.querySchedule(dayIndex: todayUIIndex)
+            }
+        }
+        .onChange(of: manager.isConnected) { connected in
+            if connected {
+                loadSchedule(for: selectedDay)
+            }
+        }
+        .onChange(of: selectedTab) { newTab in
+            if newTab == 1 {
+                loadSchedule(for: selectedDay)
+            }
+        }
+        .onReceive(manager.$lastLoadedScheduleDay) { day in
+            if let day = day, day == selectedDay {
+                if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == day }) {
+                    editingSlots = sched.slots
+                }
+            }
+        }
+        .onReceive(manager.$thermostat) { t in
+            if let t = t {
+                currentTemp = t.targetTemperature
+            }
+        }
+    }
+    
+    // MARK: - Tab 1: Steuerung
+    
+    private var controlView: some View {
+        VStack(spacing: 20) {
+            // Status-Header
+            connectionHeader
+            
+            // Große Temperatur-Steuerung
+            temperatureControl
+            
+            // Schnellwahltasten (Presets)
+            presetButtons
+            
+            // Betriebsmodus (Auto / Manuell / Boost)
+            modeSelector
+            
+            // Zusätzliche Aktionen & Status
+            deviceStatusGrid
+            
+            // Thermostat löschen
+            Button(role: .destructive, action: {
+                showDeleteAlert = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "trash")
+                    Text("Thermostat aus App löschen")
+                }
+                .font(.subheadline.bold())
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.red.opacity(0.1))
+                .cornerRadius(12)
+            }
+            .padding(.top, 8)
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 24)
+    }
+    
+    private var connectionHeader: some View {
+        let isThisConnected = manager.isConnected && manager.connectedPeripheral?.identifier == manager.thermostat?.id
+        let isThisConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == manager.thermostat?.id
+        return HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(isThisConnected ? Color.green : (isThisConnecting ? Color.orange : Color(.systemGray3)))
+                    .frame(width: 8, height: 8)
+                Text(isThisConnected ? "Online" : (isThisConnecting ? "Verbinde..." : "Offline"))
+                    .font(.caption.bold())
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
+            .background(isThisConnected ? Color.green.opacity(0.14) : (isThisConnecting ? Color.orange.opacity(0.14) : Color(.tertiarySystemFill)))
+            .foregroundColor(isThisConnected ? .green : (isThisConnecting ? .orange : .secondary))
+            .cornerRadius(8)
+            
+            Text(manager.statusMessage)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+            
+            Spacer()
+            
+            VStack(alignment: .trailing, spacing: 2) {
+                if isThisConnected {
+                    Button(action: {
+                        manager.syncClockAndQueryStatus()
+                    }) {
+                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.blue.opacity(0.12))
+                            .cornerRadius(8)
+                    }
+                } else {
+                    Button(action: {
+                        if let t = manager.thermostat, let dev = manager.discoveredDevices.first(where: { $0.id == t.id }) {
+                            manager.selectAndConnect(to: dev)
+                        }
+                    }) {
+                        Label("Verbinden", systemImage: "antenna.radiowaves.left.and.right")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.orange.opacity(0.15))
+                            .foregroundColor(.orange)
+                            .cornerRadius(8)
+                    }
+                }
+                
+                if let syncDate = manager.thermostat?.lastSyncedDate {
+                    Text(formatSyncDate(syncDate))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+    
+    private var temperatureControl: some View {
+        VStack(spacing: 16) {
+            Text("Solltemperatur")
+                .font(.subheadline.weight(.medium))
+                .foregroundColor(.secondary)
+            
+            HStack(spacing: 16) {
+                Button(action: {
+                    adjustTemperature(by: -0.5)
+                }) {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 44))
+                        .foregroundColor(.blue)
+                }
+                
+                VStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(String(format: "%.1f", currentTemp))
+                            .font(.system(size: 52, weight: .bold, design: .rounded))
+                            .foregroundColor(tempColor)
+                        Text("°C")
+                            .font(.system(size: 24, weight: .semibold, design: .rounded))
+                            .foregroundColor(tempColor.opacity(0.85))
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                }
+                .frame(minWidth: 120, maxWidth: 170)
+                
+                Button(action: {
+                    adjustTemperature(by: 0.5)
+                }) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 44))
+                        .foregroundColor(.orange)
+                }
+            }
+            
+            Slider(value: $currentTemp, in: 4.5...30.0, step: 0.5) { editing in
+                if !editing {
+                    manager.setTemperature(currentTemp)
+                }
+            }
+            .accentColor(tempColor)
+            .padding(.horizontal, 8)
+        }
+        .padding(.vertical, 20)
+        .padding(.horizontal, 16)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(20)
+    }
+    
+    private var presetButtons: some View {
+        HStack(spacing: 10) {
+            PresetButton(title: "Aus (4.5°)", icon: "power", color: .gray) {
+                setPreset(4.5)
+            }
+            PresetButton(title: "Eco (17°)", icon: "leaf.fill", color: .green) {
+                setPreset(17.0)
+            }
+            PresetButton(title: "Komfort (21°)", icon: "flame.fill", color: .orange) {
+                setPreset(21.0)
+            }
+            PresetButton(title: "Max (30°)", icon: "sun.max.fill", color: .red) {
+                setPreset(30.0)
+            }
+        }
+    }
+    
+    private var modeSelector: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Betriebsmodus")
+                .font(.headline)
+            
+            HStack(spacing: 10) {
+                let isAuto = !(manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false)
+                let isManual = (manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false)
+                let isBoost = (manager.thermostat?.isBoost ?? false)
+                
+                Button(action: {
+                    manager.setMode(manual: false)
+                }) {
+                    HStack {
+                        Image(systemName: "calendar")
+                        Text("Auto")
+                    }
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(isAuto ? Color.blue : Color(.secondarySystemBackground))
+                    .foregroundColor(isAuto ? .white : .primary)
+                    .cornerRadius(12)
+                }
+                
+                Button(action: {
+                    manager.setMode(manual: true)
+                }) {
+                    HStack {
+                        Image(systemName: "hand.tap")
+                        Text("Manuell")
+                    }
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(isManual ? Color.orange : Color(.secondarySystemBackground))
+                    .foregroundColor(isManual ? .white : .primary)
+                    .cornerRadius(12)
+                }
+                
+                Button(action: {
+                    manager.setBoost(active: !isBoost)
+                }) {
+                    HStack {
+                        Image(systemName: "bolt.fill")
+                        Text("Boost")
+                    }
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(isBoost ? Color.red : Color(.secondarySystemBackground))
+                    .foregroundColor(isBoost ? .white : .primary)
+                    .cornerRadius(12)
+                }
+            }
+        }
+    }
+    
+    private var deviceStatusGrid: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Gerätestatus")
+                .font(.headline)
+            
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                StatusCard(
+                    title: "Ventilöffnung",
+                    value: "\(manager.thermostat?.effectiveValvePosition ?? 0)%",
+                    icon: (manager.thermostat?.isBoost ?? false) ? "flame.fill" : "gauge.with.needle",
+                    color: (manager.thermostat?.isBoost ?? false) ? .red : ((manager.thermostat?.effectiveValvePosition ?? 0) > 0 ? .orange : .secondary)
+                )
+                
+                StatusCard(
+                    title: "Batterie",
+                    value: (manager.thermostat?.isLowBattery ?? false) ? "Schwach" : "Gut",
+                    icon: (manager.thermostat?.isLowBattery ?? false) ? "battery.25" : "battery.100",
+                    color: (manager.thermostat?.isLowBattery ?? false) ? .red : .green
+                )
+                
+                StatusCard(
+                    title: "Tastensperre",
+                    value: (manager.thermostat?.isLocked ?? false) ? "Gesperrt" : "Entsperrt",
+                    icon: (manager.thermostat?.isLocked ?? false) ? "lock.fill" : "lock.open",
+                    color: .blue
+                ) {
+                    let lockedNow = !(manager.thermostat?.isLocked ?? false)
+                    manager.setLock(locked: lockedNow)
+                }
+                
+                StatusCard(
+                    title: "Fenster-Offen",
+                    value: (manager.thermostat?.isWindowOpen ?? false) ? "Offen" : "Geschlossen",
+                    icon: "wind",
+                    color: .teal
+                )
+                
+                StatusCard(
+                    title: "Urlaubsmodus",
+                    value: (manager.thermostat?.isHoliday ?? false) ? "Aktiv" : "Inaktiv",
+                    icon: "airplane",
+                    color: (manager.thermostat?.isHoliday ?? false) ? .purple : .secondary
+                )
+                
+                StatusCard(
+                    title: "Zeitzone",
+                    value: (manager.thermostat?.isSummerTime ?? TimeZone.current.isDaylightSavingTime()) ? "Sommerzeit (MESZ)" : "Winterzeit (MEZ)",
+                    icon: (manager.thermostat?.isSummerTime ?? TimeZone.current.isDaylightSavingTime()) ? "sun.max.fill" : "snowflake",
+                    color: (manager.thermostat?.isSummerTime ?? TimeZone.current.isDaylightSavingTime()) ? .orange : .blue
+                )
+            }
+        }
+    }
+    
+    // MARK: - Tab 2: Wochenprogramm (Schedule)
+    
+    private var scheduleView: some View {
+        VStack(spacing: 20) {
+            // Wochentags-Auswahl (Mo..So)
+            dayPickerBar
+            
+            // 24-Stunden Übersichtsgraph (wie in Original-App)
+            ScheduleTimelineView(slots: editingSlots)
+            
+            // Liste der Zeitabschnitte für den gewählten Tag
+            slotsSection
+            
+            // Aktionen zum Kopieren & Übertragen
+            scheduleActionsSection
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 24)
+    }
+    
+    private var dayPickerBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(0..<7, id: \.self) { idx in
+                    let isSelected = (selectedDay == idx)
+                    Button(action: {
+                        selectedDay = idx
+                        loadSchedule(for: idx)
+                    }) {
+                        VStack(spacing: 4) {
+                            Text(DaySchedule.dayShortNames[idx])
+                                .font(.subheadline.bold())
+                            Circle()
+                                .fill(isSelected ? Color.orange : Color.clear)
+                                .frame(width: 4, height: 4)
+                        }
+                        .frame(minWidth: 42, maxWidth: .infinity, minHeight: 50)
+                        .background(isSelected ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground))
+                        .foregroundColor(isSelected ? .orange : .primary)
+                        .cornerRadius(12)
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+    
+    private var slotsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Heizzeiten für \(DaySchedule.dayNames[selectedDay])")
+                        .font(.headline)
+                    Text("\(editingSlots.count) von max. 7 Abschnitten")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+                
+                Spacer()
+                
+                if manager.isFetchingSchedule {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                        .padding(.trailing, 4)
+                } else if manager.isConnected {
+                    Button(action: {
+                        manager.querySchedule(dayIndex: selectedDay)
+                    }) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.subheadline)
+                            .foregroundColor(.orange)
+                            .padding(6)
+                            .background(Color.orange.opacity(0.12))
+                            .clipShape(Circle())
+                    }
+                }
+                
+                Button(action: {
+                    showingAddSlotSheet = true
+                }) {
+                    Label("Hinzufügen", systemImage: "plus.circle.fill")
+                        .font(.subheadline.bold())
+                        .foregroundColor(.orange)
+                }
+                .disabled(editingSlots.count >= 7)
+            }
+            
+            ForEach(editingSlots.indices, id: \.self) { i in
+                let startTime = (i == 0) ? "00:00" : editingSlots[i - 1].formattedEndTime
+                let endTime = editingSlots[i].formattedEndTime
+                let isLast = (i == editingSlots.count - 1)
+                
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(i == 0 ? "Start ab 00:00 Uhr" : (isLast ? "Abschluss bis 24:00 Uhr" : "Abschnitt \(i + 1)"))
+                                .font(.caption2.bold())
+                                .foregroundColor(.secondary)
+                            
+                            Text("Von \(startTime) bis \(endTime) Uhr")
+                                .font(.headline.bold())
+                        }
+                        
+                        Spacer()
+                        
+                        Text("\(String(format: "%.1f", editingSlots[i].temperature))°C")
+                            .font(.title3.bold())
+                            .foregroundColor(colorForTemp(editingSlots[i].temperature))
+                    }
+                    
+                    Divider()
+                    
+                    HStack(spacing: 8) {
+                        if !isLast {
+                            // Uhrzeit direkt bearbeiten
+                            Button(action: {
+                                activeSlotIndexForTimeEdit = i
+                                showingTimeEditSheet = true
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "clock")
+                                    Text("Bis \(endTime)")
+                                }
+                                .font(.caption.bold())
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(Color.orange.opacity(0.16))
+                                .foregroundColor(.orange)
+                                .cornerRadius(8)
+                            }
+                            
+                            // Schnelltasten -30 / +30 Min
+                            HStack(spacing: 4) {
+                                Button(action: { stepSlotTime(index: i, deltaMinutes: -30) }) {
+                                    Image(systemName: "minus.circle")
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
+                                Button(action: { stepSlotTime(index: i, deltaMinutes: 30) }) {
+                                    Image(systemName: "plus.circle")
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        } else {
+                            Text("Endet um 24:00 Uhr")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        Spacer()
+                        
+                        // Temperatur Stepper
+                        Stepper("", value: $editingSlots[i].temperature, in: 4.5...30.0, step: 0.5)
+                            .labelsHidden()
+                        
+                        if editingSlots.count > 1 && !isLast {
+                            Button(action: {
+                                removeSlot(at: i)
+                            }) {
+                                Image(systemName: "trash")
+                                    .foregroundColor(.red.opacity(0.85))
+                                    .font(.subheadline)
+                                    .padding(.leading, 4)
+                            }
+                        }
+                    }
+                }
+                .padding(14)
+                .background(Color(.secondarySystemBackground))
+                .cornerRadius(14)
+            }
+        }
+    }
+    
+    private var scheduleActionsSection: some View {
+        VStack(spacing: 12) {
+            Button(action: {
+                manager.sendSchedule(dayIndex: selectedDay, slots: editingSlots)
+            }) {
+                HStack {
+                    Image(systemName: "arrow.up.circle.fill")
+                    Text("Auf Thermostat speichern")
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(Color.orange)
+                .foregroundColor(.white)
+                .cornerRadius(14)
+            }
+            
+            HStack(spacing: 12) {
+                Button(action: copyToWeekdays) {
+                    Text("Auf Mo–Fr kopieren")
+                        .font(.footnote.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(10)
+                        .background(Color(.secondarySystemBackground))
+                        .cornerRadius(10)
+                }
+                
+                Button(action: copyToAllDays) {
+                    Text("Auf alle Tage kopieren")
+                        .font(.footnote.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(10)
+                        .background(Color(.secondarySystemBackground))
+                        .cornerRadius(10)
+                }
+            }
+        }
+        .padding(.top, 8)
+    }
+    
+    // MARK: - Schedule Helpers
+    
+    private func loadSchedule(for day: Int) {
+        if let schedule = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == day }) {
+            editingSlots = schedule.slots
+        } else {
+            editingSlots = DaySchedule.defaultSchedule(for: day).slots
+        }
+        
+        // Fragt das Live-Profil vom Thermostat ab, falls verbunden
+        if manager.isConnected {
+            manager.querySchedule(dayIndex: day)
+        }
+    }
+    
+    private func updateSlotTime(index: Int, newHour: Int, newMinute: Int) {
+        guard index < editingSlots.count - 1 else { return }
+        
+        let prevEndTotal = (index == 0) ? 0 : (editingSlots[index - 1].endHour * 60 + editingSlots[index - 1].endMinute)
+        let newEndTotal = newHour * 60 + newMinute
+        
+        guard newEndTotal > prevEndTotal && newEndTotal < 1440 else { return }
+        
+        editingSlots[index].endHour = newHour
+        editingSlots[index].endMinute = newMinute
+        
+        // Nachfolgende Slots prüfen, ob sie hinter der neuen Endzeit liegen
+        for nextIdx in (index + 1)..<(editingSlots.count - 1) {
+            let nextTotal = editingSlots[nextIdx].endHour * 60 + editingSlots[nextIdx].endMinute
+            if nextTotal <= newEndTotal {
+                let adjustedTotal = min(1430, newEndTotal + (nextIdx - index) * 30)
+                editingSlots[nextIdx].endHour = adjustedTotal / 60
+                editingSlots[nextIdx].endMinute = (adjustedTotal % 60) / 10 * 10
+            }
+        }
+    }
+    
+    private func stepSlotTime(index: Int, deltaMinutes: Int) {
+        guard index < editingSlots.count - 1 else { return }
+        let currentTotal = editingSlots[index].endHour * 60 + editingSlots[index].endMinute
+        let newTotal = currentTotal + deltaMinutes
+        guard newTotal > 0 && newTotal < 1440 else { return }
+        let newHour = newTotal / 60
+        let newMinute = (newTotal % 60) / 10 * 10
+        updateSlotTime(index: index, newHour: newHour, newMinute: newMinute)
+    }
+    
+    private func handleAddSlot(endHour: Int, endMinute: Int, temperature: Double) {
+        guard editingSlots.count < 7 else { return }
+        let targetTotal = endHour * 60 + endMinute
+        guard targetTotal > 0 && targetTotal < 1440 else { return }
+        
+        if let last = editingSlots.last, last.endHour == 24 {
+            let prevEnd = (editingSlots.count >= 2) ? (editingSlots[editingSlots.count - 2].endHour * 60 + editingSlots[editingSlots.count - 2].endMinute) : 0
+            if targetTotal > prevEnd {
+                let newSlot = ScheduleSlot(endHour: endHour, endMinute: endMinute, temperature: temperature)
+                editingSlots.insert(newSlot, at: editingSlots.count - 1)
+                return
+            }
+        }
+        
+        editingSlots.append(ScheduleSlot(endHour: endHour, endMinute: endMinute, temperature: temperature))
+        if editingSlots.last?.endHour != 24 {
+            let lastTemp = editingSlots.first?.temperature ?? 17.0
+            editingSlots.append(ScheduleSlot(endHour: 24, endMinute: 0, temperature: lastTemp))
+        }
+    }
+    
+    private func removeSlot(at index: Int) {
+        guard editingSlots.count > 1 else { return }
+        guard index < editingSlots.count - 1 else { return }
+        editingSlots.remove(at: index)
+        if editingSlots.last?.endHour != 24 {
+            editingSlots[editingSlots.count - 1].endHour = 24
+            editingSlots[editingSlots.count - 1].endMinute = 0
+        }
+    }
+    
+    private func copyToWeekdays() {
+        for (offset, day) in (0...4).enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
+                manager.sendSchedule(dayIndex: day, slots: editingSlots)
+            }
+        }
+    }
+    
+    private func copyToAllDays() {
+        for (offset, day) in (0...6).enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
+                manager.sendSchedule(dayIndex: day, slots: editingSlots)
+            }
+        }
+    }
+    
+    // MARK: - Allgemeine Helpers
+    
+    private func adjustTemperature(by delta: Double) {
+        currentTemp = max(4.5, min(30.0, currentTemp + delta))
+        manager.setTemperature(currentTemp)
+    }
+    
+    private func setPreset(_ temp: Double) {
+        currentTemp = temp
+        manager.setTemperature(temp)
+    }
+    
+    private var tempColor: Color {
+        colorForTemp(currentTemp)
+    }
+    
+    private func colorForTemp(_ temp: Double) -> Color {
+        if temp <= 5.0 { return .gray }
+        if temp < 19.0 { return .blue }
+        if temp < 23.0 { return .orange }
+        return .red
+    }
+    
+    private func formatSyncDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.dateFormat = "dd.MM., HH:mm"
+        return formatter.string(from: date)
+    }
+}
+
+// MARK: - UI Hilfs-Views
+
+struct PresetButton: View {
+    let title: String
+    let icon: String
+    let color: Color
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 16))
+                Text(title)
+                    .font(.caption2)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(color.opacity(0.14))
+            .foregroundColor(color)
+            .cornerRadius(10)
+        }
+    }
+}
+
+struct StatusCard: View {
+    let title: String
+    let value: String
+    let icon: String
+    let color: Color
+    var onTap: (() -> Void)? = nil
+    
+    var body: some View {
+        Button(action: {
+            onTap?()
+        }) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundColor(color)
+                    .frame(width: 28)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                    Text(value)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer()
+            }
+            .padding(12)
+            .background(Color(.secondarySystemBackground))
+            .cornerRadius(12)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Visuelle 24-Stunden Temperaturkurve (wie Original-App)
+
+struct ScheduleTimelineView: View {
+    let slots: [ScheduleSlot]
+    
+    var body: some View {
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                let totalMinutes = 1440.0
+                HStack(spacing: 1.5) {
+                    ForEach(slots.indices, id: \.self) { i in
+                        let startMin = (i == 0) ? 0.0 : Double(slots[i - 1].endHour * 60 + slots[i - 1].endMinute)
+                        let endMin = Double(slots[i].endHour * 60 + slots[i].endMinute)
+                        let duration = max(0.0, endMin - startMin)
+                        let widthRatio = duration / totalMinutes
+                        let width = max(3.0, (geo.size.width - CGFloat(slots.count - 1) * 1.5) * CGFloat(widthRatio))
+                        
+                        VStack(spacing: 2) {
+                            Text("\(String(format: "%.1f", slots[i].temperature))°")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(.white)
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
+                        }
+                        .frame(width: width, height: 32)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(colorFor(slots[i].temperature))
+                        )
+                    }
+                }
+            }
+            .frame(height: 32)
+            
+            // Zeitleiste 00 - 06 - 12 - 18 - 24
+            HStack {
+                Text("00:00")
+                Spacer()
+                Text("06:00")
+                Spacer()
+                Text("12:00")
+                Spacer()
+                Text("18:00")
+                Spacer()
+                Text("24:00")
+            }
+            .font(.caption2)
+            .foregroundColor(.secondary)
+            .padding(.horizontal, 2)
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+    
+    private func colorFor(_ temp: Double) -> Color {
+        if temp <= 17.0 { return Color.blue.opacity(0.85) }
+        if temp < 20.0 { return Color.teal }
+        if temp < 22.0 { return Color.orange }
+        return Color.red.opacity(0.85)
+    }
+}
+
+// MARK: - Dialog zum Bearbeiten der Endzeit
+
+struct SlotTimeEditSheet: View {
+    @Binding var isPresented: Bool
+    let slotIndex: Int
+    let minHour: Int
+    let minMinute: Int
+    let maxHour: Int
+    let maxMinute: Int
+    @State var selectedHour: Int
+    @State var selectedMinute: Int
+    var onSave: (Int, Int) -> Void
+    
+    let minuteOptions = [0, 10, 20, 30, 40, 50]
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Endzeit für Abschnitt \(slotIndex + 1)")) {
+                    HStack {
+                        Picker("Stunde", selection: $selectedHour) {
+                            ForEach(minHour...maxHour, id: \.self) { h in
+                                Text(String(format: "%02d Uhr", h)).tag(h)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                        
+                        Picker("Minute", selection: $selectedMinute) {
+                            ForEach(minuteOptions, id: \.self) { m in
+                                Text(String(format: "%02d Min", m)).tag(m)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                    }
+                    .frame(height: 140)
+                }
+                
+                Section {
+                    HStack {
+                        Text("Ausgewählte Endzeit:")
+                        Spacer()
+                        Text(String(format: "%02d:%02d Uhr", selectedHour, selectedMinute))
+                            .font(.headline)
+                            .foregroundColor(.orange)
+                    }
+                }
+            }
+            .navigationTitle("Endzeit anpassen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Abbrechen") {
+                        isPresented = false
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Fertig") {
+                        onSave(selectedHour, selectedMinute)
+                        isPresented = false
+                    }
+                    .bold()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Dialog zum Hinzufügen einer Heizphase
+
+struct AddSlotSheet: View {
+    @Binding var isPresented: Bool
+    let startHour: Int
+    let startMinute: Int
+    @State var endHour: Int
+    @State var endMinute: Int
+    @State var temperature: Double = 20.5
+    var onAdd: (Int, Int, Double) -> Void
+    
+    let minuteOptions = [0, 10, 20, 30, 40, 50]
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Zeitraum der Heizphase")) {
+                    HStack {
+                        Text("Start ab:")
+                        Spacer()
+                        Text(String(format: "%02d:%02d Uhr", startHour, startMinute))
+                            .font(.subheadline.bold())
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    HStack {
+                        Picker("Ende Stunde", selection: $endHour) {
+                            ForEach(min(24, startHour + 1)...24, id: \.self) { h in
+                                Text(String(format: "%02d Uhr", h)).tag(h)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                        
+                        Picker("Ende Minute", selection: $endMinute) {
+                            ForEach(minuteOptions, id: \.self) { m in
+                                Text(String(format: "%02d Min", m)).tag(m)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                    }
+                    .frame(height: 140)
+                }
+                
+                Section(header: Text("Zieltemperatur")) {
+                    HStack {
+                        Text("Temperatur:")
+                        Spacer()
+                        Text(String(format: "%.1f°C", temperature))
+                            .font(.title3.bold())
+                            .foregroundColor(.orange)
+                        Stepper("", value: $temperature, in: 4.5...30.0, step: 0.5)
+                            .labelsHidden()
+                    }
+                    
+                    HStack(spacing: 8) {
+                        ForEach([17.0, 19.0, 20.5, 21.0, 22.0], id: \.self) { temp in
+                            Button("\(String(format: "%.1f", temp))°") {
+                                temperature = temp
+                            }
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(temperature == temp ? Color.orange : Color(.secondarySystemBackground))
+                            .foregroundColor(temperature == temp ? .white : .primary)
+                            .cornerRadius(8)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Heizphase hinzufügen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Abbrechen") {
+                        isPresented = false
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Hinzufügen") {
+                        onAdd(endHour, endMinute, temperature)
+                        isPresented = false
+                    }
+                    .bold()
+                }
+            }
+        }
+    }
+}
+
+/// Sheet zur Wiederherstellung eines einzelnen Thermostats aus einer vorherigen Sicherung
+struct SingleDeviceRestoreSheet: View {
+    let thermostatId: UUID
+    let thermostatName: String
+    let manager: ThermostatManager
+    let onRestored: (String) -> Void
+    @Environment(\.presentationMode) var presentationMode
+    @ObservedObject var backupManager = BackupManager.shared
+    
+    @State private var candidateToRestore: (backup: AppBackup, item: ThermostatBackupItem)? = nil
+    
+    var relevantSnapshots: [(backup: AppBackup, item: ThermostatBackupItem)] {
+        var list: [(AppBackup, ThermostatBackupItem)] = []
+        for b in backupManager.backups {
+            if let item = b.items.first(where: { $0.id == thermostatId }) {
+                list.append((b, item))
+            } else if b.scope == .singleDevice, let item = b.items.first {
+                if item.displayName.localizedCaseInsensitiveCompare(thermostatName) == .orderedSame {
+                    list.append((b, item))
+                }
+            } else if let item = b.items.first(where: { $0.displayName.localizedCaseInsensitiveCompare(thermostatName) == .orderedSame }) {
+                list.append((b, item))
+            }
+        }
+        return list
+    }
+    
+    var body: some View {
+        NavigationView {
+            List {
+                Section(header: Text("Sicherungsstände für '\(thermostatName)'")) {
+                    if relevantSnapshots.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.title2)
+                                .foregroundColor(.secondary)
+                            Text("Keine vorherigen Sicherungen für dieses Thermostat gefunden")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                    } else {
+                        ForEach(relevantSnapshots.indices, id: \.self) { idx in
+                            let entry = relevantSnapshots[idx]
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: entry.backup.deviceType.iconName)
+                                            .foregroundColor(.blue)
+                                            .font(.caption)
+                                        Text(entry.backup.title)
+                                            .font(.headline)
+                                    }
+                                    Spacer()
+                                    Text(String(format: "%.1f°C", entry.item.targetTemperature))
+                                        .font(.subheadline.bold())
+                                        .foregroundColor(.orange)
+                                }
+                                
+                                HStack(spacing: 8) {
+                                    Text(entry.backup.formattedDate)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                    Text("•")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                    Text(entry.item.isBoost ? "Boost" : (entry.item.isManual ? "Manuell" : "Auto"))
+                                        .font(.caption2.bold())
+                                        .foregroundColor(.blue)
+                                }
+                                
+                                Button(action: {
+                                    candidateToRestore = entry
+                                }) {
+                                    Label("Diesen Stand wiederherstellen", systemImage: "arrow.counterclockwise")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 7)
+                                        .background(Color.orange.opacity(0.12))
+                                        .foregroundColor(.orange)
+                                        .cornerRadius(8)
+                                }
+                                .padding(.top, 4)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Sicherung einspielen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Schließen") {
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                }
+            }
+            .alert("Stand wiederherstellen?", isPresented: Binding(
+                get: { candidateToRestore != nil },
+                set: { if !$0 { candidateToRestore = nil } }
+            )) {
+                Button("Abbrechen", role: .cancel) { candidateToRestore = nil }
+                Button("Wiederherstellen") {
+                    if let entry = candidateToRestore {
+                        manager.restoreSingleThermostat(from: entry.item)
+                        presentationMode.wrappedValue.dismiss()
+                        onRestored("'\(entry.item.displayName)' wurde auf den Stand vom \(entry.backup.formattedDate) zurückgesetzt!")
+                    }
+                    candidateToRestore = nil
+                }
+            } message: {
+                if let entry = candidateToRestore {
+                    Text("Möchtest du das Wochenprogramm und die Einstellungen vom \(entry.backup.formattedDate) für '\(entry.item.displayName)' übernehmen?")
+                } else {
+                    Text("Möchtest du diese Sicherung einspielen?")
+                }
+            }
+        }
+    }
+}

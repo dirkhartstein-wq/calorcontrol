@@ -1,0 +1,1382 @@
+import Foundation
+import CoreBluetooth
+import Combine
+import Security
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// Persistiert Daten im iOS-Schlüsselbund (Keychain), sodass sie App-Updates und
+/// sogar ein Löschen & Neuinstallieren der App überleben!
+public final class KeychainStore {
+    public static let shared = KeychainStore()
+    private let service = "de.smart.CalorBT.storage"
+    
+    public func save(key: String, data: Data) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
+        ]
+        SecItemDelete(query as CFDictionary)
+        SecItemAdd(query as CFDictionary, nil)
+    }
+    
+    public func load(key: String) -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data {
+            return data
+        }
+        return nil
+    }
+    
+    public func delete(key: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}
+
+/// Modell eines gefundenen eQ-3 Thermostats mit Signalstärke und Pairing-Status
+public struct DiscoveredDevice: Identifiable, Equatable {
+    public var id: UUID
+    public var peripheral: CBPeripheral?
+    public var name: String
+    public var customName: String?
+    public var rssi: Int
+    public var lastSeen: Date
+    public var isPairingCandidate: Bool
+    public var lastTemperature: Double?
+    public var isManual: Bool?
+    public var isBoost: Bool?
+    public var valvePosition: Int?
+    public var isLowBattery: Bool?
+    
+    public var displayName: String {
+        if let custom = customName, !custom.trimmingCharacters(in: .whitespaces).isEmpty {
+            return custom
+        }
+        return name
+    }
+    
+    public var modeDescription: String? {
+        if isBoost == true {
+            return "Boost"
+        } else if isManual == true {
+            return "Manuell"
+        } else if isManual == false {
+            return "Auto"
+        }
+        return nil
+    }
+    
+    /// Gibt den tatsächlichen Ventilöffnungsgrad zurück (im Boost immer mindestens 80%)
+    public var effectiveValvePosition: Int {
+        if isBoost == true {
+            return (valvePosition ?? 0) > 0 ? (valvePosition ?? 80) : 80
+        }
+        return valvePosition ?? 0
+    }
+    
+    public var isOnline: Bool {
+        peripheral != nil && Date().timeIntervalSince(lastSeen) < 180
+    }
+    
+    public static func == (lhs: DiscoveredDevice, rhs: DiscoveredDevice) -> Bool {
+        lhs.id == rhs.id &&
+        lhs.rssi == rhs.rssi &&
+        lhs.isPairingCandidate == rhs.isPairingCandidate &&
+        lhs.customName == rhs.customName &&
+        lhs.lastTemperature == rhs.lastTemperature &&
+        lhs.isManual == rhs.isManual &&
+        lhs.isBoost == rhs.isBoost &&
+        lhs.valvePosition == rhs.valvePosition &&
+        lhs.isLowBattery == rhs.isLowBattery &&
+        (lhs.peripheral != nil) == (rhs.peripheral != nil)
+    }
+}
+
+/// Verwaltet die CoreBluetooth-Verbindung und das eQ-3 / Calor BT Protokoll
+public class ThermostatManager: NSObject, ObservableObject {
+    
+    // Bekannte Service-UUIDs (Variante 1 und 2)
+    public static let serviceUUID1 = CBUUID(string: "3e135142-652f-90b2-9d92-d3e502e3b33a")
+    public static let serviceUUID2 = CBUUID(string: "3e135142-654f-9090-134a-a6ff5bb77046")
+    
+    // Befehls- & Status-Characteristic (Write & Notify)
+    public static let commandCharUUID = CBUUID(string: "3fa4585a-ce4a-3bad-db4b-b8df8179ea09")
+    public static let notifyCharUUID = CBUUID(string: "d0e8434d-cd29-0996-af41-6c90f4e0eb2a")
+    
+    // Persistenz-Schlüssel
+    private let customNamesKey = "ThermostatCustomNames"
+    private let savedThermostatsKey = "SavedThermostatsState"
+    private let deletedDevicesKey = "ThermostatDeletedIds"
+    
+    // UI-Bindings via Published
+    @Published public var bluetoothState: CBManagerState = .unknown
+    @Published public var isScanning: Bool = false
+    @Published public var discoveredPeripherals: [CBPeripheral] = []
+    @Published public var discoveredDevices: [DiscoveredDevice] = []
+    @Published public var unassignedDevices: [DiscoveredDevice] = []
+    @Published public var deletedDeviceIds: Set<String> = []
+    @Published public var pairingDetectedThermostat: DiscoveredDevice? = nil
+    @Published public var autoConnectOnPair: Bool = true
+    @Published public var connectedPeripheral: CBPeripheral? = nil
+    @Published public var isConnecting: Bool = false
+    @Published public var isConnected: Bool = false
+    @Published public var statusMessage: String = "Bereit"
+    @Published public var thermostat: Thermostat? = nil
+    @Published public var lastLoadedScheduleDay: Int? = nil
+    @Published public var isFetchingSchedule: Bool = false
+    
+    private var centralManager: CBCentralManager!
+    private var commandCharacteristic: CBCharacteristic? = nil
+    private var statusPollTimer: Timer?
+    private var scheduleCheckTimer: Timer?
+    private var connectionWatchdogTimer: Timer?
+    
+    public override init() {
+        super.init()
+        deletedDeviceIds = loadDeletedDevices()
+        loadPersistedDevicesIntoList()
+        centralManager = CBCentralManager(delegate: self, queue: .main)
+        startScheduleTransitionObserver()
+    }
+    
+    /// Überwacht alle 15 Sekunden die Uhrzeit, damit bei einem Wechsel des Zeitfensters im Auto-Modus
+    /// (z.B. Programmende um 22:30 Uhr -> Rücksprung auf Basistemperatur) die Anzeige in der App sofort umspringt!
+    private func startScheduleTransitionObserver() {
+        scheduleCheckTimer?.invalidate()
+        scheduleCheckTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] _ in
+            self?.refreshAutoScheduleTemperatures()
+        }
+    }
+    
+    public func refreshAutoScheduleTemperatures() {
+        let savedStates = loadSavedStates()
+        var statesChanged = false
+        var updatedStates = savedStates
+        
+        // 1. Alle Geräte in discoveredDevices prüfen, die im Auto-Modus sind
+        for idx in discoveredDevices.indices {
+            let devId = discoveredDevices[idx].id
+            guard discoveredDevices[idx].isManual == false && discoveredDevices[idx].isBoost != true else { continue }
+            
+            if let data = savedStates[devId.uuidString],
+               var state = try? JSONDecoder().decode(Thermostat.self, from: data),
+               let expectedTemp = state.scheduledTemperature() {
+                if abs((discoveredDevices[idx].lastTemperature ?? 0) - expectedTemp) > 0.01 {
+                    discoveredDevices[idx].lastTemperature = expectedTemp
+                    state.targetTemperature = expectedTemp
+                    if let encoded = try? JSONEncoder().encode(state) {
+                        updatedStates[devId.uuidString] = encoded
+                        statesChanged = true
+                    }
+                }
+            }
+        }
+        
+        // 2. Aktuell geöffnetes Thermostat prüfen
+        if var current = thermostat, !current.isManual && !current.isBoost && !current.isHoliday {
+            if let expectedTemp = current.scheduledTemperature(),
+               abs(current.targetTemperature - expectedTemp) > 0.01 {
+                current.targetTemperature = expectedTemp
+                thermostat = current
+                if let encoded = try? JSONEncoder().encode(current) {
+                    updatedStates[current.id.uuidString] = encoded
+                    statesChanged = true
+                }
+                // Wenn verbunden, auch vom Thermostat live den neuen Status (inkl. Ventil) abrufen
+                if isConnected && connectedPeripheral?.identifier == current.id {
+                    syncClockAndQueryStatus()
+                }
+            }
+        }
+        
+        if statesChanged {
+            saveSavedStates(updatedStates)
+        }
+    }
+    
+    /// Lädt sofort alle bekannten, gespeicherten Thermostate in die Liste,
+    /// sodass die Liste beim App-Start NIEMALS leer ist!
+    public func loadPersistedDevicesIntoList() {
+        let savedStates = loadSavedStates()
+        let customNames = loadCustomNames()
+        
+        var loaded: [DiscoveredDevice] = []
+        let allIds = Set(savedStates.keys).union(customNames.keys)
+        
+        // Prüfen, ob konfigurierte/benannte Räume existieren (z.B. aus Backup oder Einrichtung)
+        let hasNamedDevices = allIds.contains {
+            if let name = customNames[$0], !name.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+            if let data = savedStates[$0], let t = try? JSONDecoder().decode(Thermostat.self, from: data), let cn = t.customName, !cn.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+            return false
+        }
+        
+        for idStr in allIds {
+            guard !deletedDeviceIds.contains(idStr),
+                  let uuid = UUID(uuidString: idStr) else {
+                continue
+            }
+            
+            var state: Thermostat? = nil
+            if let data = savedStates[idStr] {
+                state = try? JSONDecoder().decode(Thermostat.self, from: data)
+            }
+            
+            let custom = customNames[idStr] ?? state?.customName
+            
+            // Wenn benannte Räume existieren, unbenannte "CC-RT-BLE" Scan-Leichen NICHT in die Raumliste laden!
+            if hasNamedDevices && (custom == nil || custom?.trimmingCharacters(in: .whitespaces).isEmpty == true) {
+                continue
+            }
+            
+            let dev = DiscoveredDevice(
+                id: uuid,
+                peripheral: nil,
+                name: state?.name ?? "CC-RT-BLE",
+                customName: custom,
+                rssi: state?.rssi ?? -75,
+                lastSeen: state?.lastUpdated ?? Date.distantPast,
+                isPairingCandidate: false,
+                lastTemperature: state?.currentEffectiveTemperature ?? state?.targetTemperature,
+                isManual: state?.isManual,
+                isBoost: state?.isBoost,
+                valvePosition: state?.valvePosition,
+                isLowBattery: state?.isLowBattery
+            )
+            loaded.append(dev)
+        }
+        
+        self.discoveredDevices = loaded
+        sortDevicesAlphabetically()
+    }
+    
+    // MARK: - Duale Persistenz (Keychain + UserDefaults)
+    
+    private func saveCustomNames(_ dict: [String: String]) {
+        UserDefaults.standard.set(dict, forKey: customNamesKey)
+        if let data = try? JSONEncoder().encode(dict) {
+            KeychainStore.shared.save(key: customNamesKey, data: data)
+        }
+    }
+    
+    private func loadCustomNames() -> [String: String] {
+        if let data = KeychainStore.shared.load(key: customNamesKey),
+           let dict = try? JSONDecoder().decode([String: String].self, from: data) {
+            return dict
+        }
+        return UserDefaults.standard.dictionary(forKey: customNamesKey) as? [String: String] ?? [:]
+    }
+    
+    private func saveSavedStates(_ dict: [String: Data]) {
+        UserDefaults.standard.set(dict, forKey: savedThermostatsKey)
+        if let data = try? JSONEncoder().encode(dict) {
+            KeychainStore.shared.save(key: savedThermostatsKey, data: data)
+        }
+    }
+    
+    private func loadSavedStates() -> [String: Data] {
+        if let data = KeychainStore.shared.load(key: savedThermostatsKey),
+           let dict = try? JSONDecoder().decode([String: Data].self, from: data) {
+            return dict
+        }
+        return UserDefaults.standard.dictionary(forKey: savedThermostatsKey) as? [String: Data] ?? [:]
+    }
+    
+    private func saveDeletedDevices() {
+        let arr = Array(deletedDeviceIds)
+        UserDefaults.standard.set(arr, forKey: deletedDevicesKey)
+        if let data = try? JSONEncoder().encode(arr) {
+            KeychainStore.shared.save(key: deletedDevicesKey, data: data)
+        }
+    }
+    
+    private func loadDeletedDevices() -> Set<String> {
+        if let data = KeychainStore.shared.load(key: deletedDevicesKey),
+           let arr = try? JSONDecoder().decode([String].self, from: data) {
+            return Set(arr)
+        }
+        let arr = UserDefaults.standard.stringArray(forKey: deletedDevicesKey) ?? []
+        return Set(arr)
+    }
+    
+    public func renameThermostat(id: UUID, newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        var dict = loadCustomNames()
+        if trimmed.isEmpty {
+            dict.removeValue(forKey: id.uuidString)
+        } else {
+            dict[id.uuidString] = trimmed
+        }
+        saveCustomNames(dict)
+        
+        if let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].customName = trimmed.isEmpty ? nil : trimmed
+        }
+        if thermostat?.id == id {
+            thermostat?.customName = trimmed.isEmpty ? nil : trimmed
+        }
+        sortDevicesAlphabetically()
+        saveCurrentState()
+    }
+    
+    public func customName(for id: UUID) -> String? {
+        let dict = loadCustomNames()
+        return dict[id.uuidString]
+    }
+    
+    public func saveCurrentState() {
+        guard let current = thermostat else { return }
+        var dict = loadSavedStates()
+        if let encoded = try? JSONEncoder().encode(current) {
+            dict[current.id.uuidString] = encoded
+            saveSavedStates(dict)
+        }
+    }
+    
+    public func loadSavedState(for id: UUID) -> Thermostat? {
+        let dict = loadSavedStates()
+        guard let data = dict[id.uuidString],
+              let decoded = try? JSONDecoder().decode(Thermostat.self, from: data) else {
+            return nil
+        }
+        return decoded
+    }
+    
+    // MARK: - Gerät löschen & wiederherstellen
+    
+    public func deleteDevice(id: UUID) {
+        if connectedPeripheral?.identifier == id {
+            disconnect()
+        }
+        discoveredDevices.removeAll { $0.id == id }
+        discoveredPeripherals.removeAll { $0.identifier == id }
+        
+        let idStr = id.uuidString
+        deletedDeviceIds.insert(idStr)
+        saveDeletedDevices()
+        
+        var names = loadCustomNames()
+        names.removeValue(forKey: idStr)
+        saveCustomNames(names)
+        
+        var states = loadSavedStates()
+        states.removeValue(forKey: idStr)
+        saveSavedStates(states)
+        
+        if thermostat?.id == id {
+            thermostat = nil
+        }
+    }
+    
+    public func restoreDeletedDevices() {
+        deletedDeviceIds.removeAll()
+        saveDeletedDevices()
+        discoveredDevices.removeAll()
+        discoveredPeripherals.removeAll()
+        loadPersistedDevicesIntoList()
+        startScan()
+    }
+    
+    /// Weist ein in Reichweite gefundenes Bluetooth-Thermostat einem konfigurierten Raum zu
+    public func assignPeripheral(unassigned: DiscoveredDevice, toRoom room: DiscoveredDevice) {
+        unassignedDevices.removeAll { $0.id == unassigned.id }
+        
+        var states = loadSavedStates()
+        var names = loadCustomNames()
+        
+        // Altes Backup-Objekt des Raums holen (inkl. Wochenprogramm & Solltemperatur!)
+        let oldState = loadSavedState(for: room.id)
+        let roomName = room.displayName
+        
+        // Altes Device-ID aus Speichern entfernen
+        states.removeValue(forKey: room.id.uuidString)
+        names.removeValue(forKey: room.id.uuidString)
+        
+        // Live-CBPeripheral sicherstellen
+        let livePeripheral = unassigned.peripheral
+            ?? discoveredPeripherals.first(where: { $0.identifier == unassigned.id })
+            ?? centralManager.retrievePeripherals(withIdentifiers: [unassigned.id]).first
+        
+        if let p = livePeripheral, !discoveredPeripherals.contains(where: { $0.identifier == p.identifier }) {
+            discoveredPeripherals.append(p)
+        }
+        
+        // Neues Thermostat mit der Bluetooth-UUID dieses Geräts und den Raum-Einstellungen anlegen
+        names[unassigned.id.uuidString] = roomName
+        let initialTemp = oldState?.currentEffectiveTemperature ?? oldState?.targetTemperature ?? unassigned.lastTemperature ?? 20.0
+        let newThermostat = Thermostat(
+            id: unassigned.id,
+            name: "CC-RT-BLE",
+            customName: roomName,
+            targetTemperature: initialTemp,
+            valvePosition: oldState?.valvePosition ?? 0,
+            isManual: oldState?.isManual ?? false,
+            isBoost: oldState?.isBoost ?? false,
+            weeklySchedule: oldState?.weeklySchedule ?? DaySchedule.defaultWeek()
+        )
+        if let data = try? JSONEncoder().encode(newThermostat) {
+            states[unassigned.id.uuidString] = data
+        }
+        
+        saveCustomNames(names)
+        saveSavedStates(states)
+        
+        let linkedDevice = DiscoveredDevice(
+            id: unassigned.id,
+            peripheral: livePeripheral,
+            name: "CC-RT-BLE",
+            customName: roomName,
+            rssi: unassigned.rssi,
+            lastSeen: Date(),
+            isPairingCandidate: false,
+            lastTemperature: newThermostat.currentEffectiveTemperature,
+            isManual: newThermostat.isManual,
+            isBoost: newThermostat.isBoost,
+            valvePosition: newThermostat.valvePosition,
+            isLowBattery: newThermostat.isLowBattery
+        )
+        
+        // In discoveredDevices aktualisieren
+        if let idx = discoveredDevices.firstIndex(where: { $0.id == room.id }) {
+            discoveredDevices[idx] = linkedDevice
+        } else if let idx2 = discoveredDevices.firstIndex(where: { $0.id == unassigned.id }) {
+            discoveredDevices[idx2] = linkedDevice
+        } else {
+            discoveredDevices.append(linkedDevice)
+        }
+        
+        sortDevicesAlphabetically()
+        
+        // Detailansicht sofort auf den neu verknüpften Raum schalten und verbinden
+        self.thermostat = newThermostat
+        selectAndConnect(to: linkedDevice)
+        AppLogger.shared.log("BLE", "Thermostat '\(unassigned.id.uuidString.prefix(8))' erfolgreich Raum '\(roomName)' zugewiesen.")
+    }
+    
+    private func sortDevicesAlphabetically() {
+        discoveredDevices.sort {
+            $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
+        }
+    }
+    
+    // MARK: - Sicherung & Wiederherstellung (Backup & Restore)
+    
+    /// Exportiert alle bekannten Thermostate als Sicherungsobjekte
+    public func exportAllThermostatsForBackup() -> [ThermostatBackupItem] {
+        var items: [ThermostatBackupItem] = []
+        let savedStates = loadSavedStates()
+        let customNames = loadCustomNames()
+        let allIds = Set(savedStates.keys).union(customNames.keys)
+        
+        for idStr in allIds {
+            guard !deletedDeviceIds.contains(idStr),
+                  let uuid = UUID(uuidString: idStr) else { continue }
+            
+            var state: Thermostat? = nil
+            if let data = savedStates[idStr] {
+                state = try? JSONDecoder().decode(Thermostat.self, from: data)
+            }
+            
+            let custom = customNames[idStr] ?? state?.customName
+            let name = state?.name ?? "CC-RT-BLE"
+            let targetTemp = state?.targetTemperature ?? 20.0
+            let valve = state?.valvePosition ?? 0
+            let manual = state?.isManual ?? true
+            let boost = state?.isBoost ?? false
+            let sched = state?.weeklySchedule ?? DaySchedule.defaultWeek()
+            let lastSync = state?.lastSyncedDate
+            
+            let item = ThermostatBackupItem(
+                id: uuid,
+                name: name,
+                customName: custom,
+                targetTemperature: targetTemp,
+                valvePosition: valve,
+                isManual: manual,
+                isBoost: boost,
+                weeklySchedule: sched,
+                lastSyncedDate: lastSync
+            )
+            items.append(item)
+        }
+        
+        items.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        return items
+    }
+    
+    /// Exportiert ein einzelnes Thermostat
+    public func exportSingleThermostatForBackup(id: UUID) -> ThermostatBackupItem? {
+        let saved = loadSavedState(for: id)
+        let custom = customName(for: id)
+        let name = saved?.name ?? "CC-RT-BLE"
+        let targetTemp = saved?.targetTemperature ?? 20.0
+        let valve = saved?.valvePosition ?? 0
+        let manual = saved?.isManual ?? true
+        let boost = saved?.isBoost ?? false
+        let sched = saved?.weeklySchedule ?? DaySchedule.defaultWeek()
+        
+        return ThermostatBackupItem(
+            id: id,
+            name: name,
+            customName: custom,
+            targetTemperature: targetTemp,
+            valvePosition: valve,
+            isManual: manual,
+            isBoost: boost,
+            weeklySchedule: sched,
+            lastSyncedDate: saved?.lastSyncedDate
+        )
+    }
+    
+    /// Stellt ein einzelnes Thermostat aus einem Backup wieder her
+    public func restoreSingleThermostat(from item: ThermostatBackupItem) {
+        let idStr = item.id.uuidString
+        deletedDeviceIds.remove(idStr)
+        saveDeletedDevices()
+        
+        var names = loadCustomNames()
+        if let custom = item.customName, !custom.isEmpty {
+            names[idStr] = custom
+        }
+        saveCustomNames(names)
+        
+        var states = loadSavedStates()
+        let t = Thermostat(
+            id: item.id,
+            name: item.name,
+            customName: item.customName,
+            targetTemperature: item.targetTemperature,
+            valvePosition: item.valvePosition,
+            isManual: item.isManual,
+            isBoost: item.isBoost,
+            lastSyncedDate: item.lastSyncedDate,
+            weeklySchedule: item.weeklySchedule
+        )
+        if let data = try? JSONEncoder().encode(t) {
+            states[idStr] = data
+            saveSavedStates(states)
+        }
+        
+        if thermostat?.id == item.id {
+            thermostat = t
+        }
+        
+        loadPersistedDevicesIntoList()
+        AppLogger.shared.log("RESTORE", "'\(item.displayName)' erfolgreich aus Sicherung wiederhergestellt")
+    }
+    
+    /// Stellt eine komplette Sicherung (mehrere Thermostate) wieder her.
+    /// Bei `clearExisting: true` werden alle bisherigen Einträge vollständig gelöscht und durch die Sicherung ersetzt.
+    public func restoreFromBackup(_ backup: AppBackup, clearExisting: Bool = true) {
+        if clearExisting {
+            if isConnected {
+                disconnect()
+            }
+            saveSavedStates([:])
+            saveCustomNames([:])
+            deletedDeviceIds.removeAll()
+            saveDeletedDevices()
+            discoveredDevices.removeAll()
+            discoveredPeripherals.removeAll()
+            thermostat = nil
+        }
+        
+        var names = loadCustomNames()
+        var states = loadSavedStates()
+        
+        for item in backup.items {
+            let idStr = item.id.uuidString
+            deletedDeviceIds.remove(idStr)
+            
+            if let custom = item.customName, !custom.isEmpty {
+                names[idStr] = custom
+            }
+            
+            let t = Thermostat(
+                id: item.id,
+                name: item.name,
+                customName: item.customName,
+                targetTemperature: item.targetTemperature,
+                valvePosition: item.valvePosition,
+                isManual: item.isManual,
+                isBoost: item.isBoost,
+                lastSyncedDate: item.lastSyncedDate,
+                weeklySchedule: item.weeklySchedule
+            )
+            if let data = try? JSONEncoder().encode(t) {
+                states[idStr] = data
+            }
+        }
+        
+        saveCustomNames(names)
+        saveSavedStates(states)
+        saveDeletedDevices()
+        loadPersistedDevicesIntoList()
+        
+        // Erstes Gerät als Standard auswählen, falls keines aktiv
+        if thermostat == nil, let first = discoveredDevices.first {
+            selectAndConnect(to: first)
+        }
+        
+        AppLogger.shared.log("RESTORE", "\(backup.title) mit \(backup.items.count) Geräten wiederhergestellt (Vorhandene gelöscht: \(clearExisting))")
+    }
+    
+    // MARK: - Scan- und Verbindungssteuerung
+    
+    public func startScan() {
+        guard centralManager.state == .poweredOn else {
+            statusMessage = "Bluetooth ist nicht eingeschaltet"
+            return
+        }
+        
+        isScanning = true
+        statusMessage = "Suche nach eQ-3 Thermostaten..."
+        AppLogger.shared.log("BLE", "Suchlauf gestartet")
+        
+        centralManager.scanForPeripherals(
+            withServices: nil,
+            options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
+        )
+    }
+    
+    public func stopScan() {
+        centralManager.stopScan()
+        isScanning = false
+        AppLogger.shared.log("BLE", "Suchlauf beendet")
+        if connectedPeripheral == nil {
+            statusMessage = "Bereit"
+        }
+    }
+    
+    public func selectAndConnect(to device: DiscoveredDevice) {
+        let saved = loadSavedState(for: device.id)
+        let custom = customName(for: device.id)
+        if var s = saved {
+            s.customName = custom
+            self.thermostat = s
+        } else {
+            self.thermostat = Thermostat(
+                id: device.id,
+                name: device.name,
+                customName: custom,
+                targetTemperature: device.lastTemperature ?? 20.0,
+                valvePosition: device.valvePosition ?? 0,
+                isManual: device.isManual ?? true,
+                isBoost: device.isBoost ?? false
+            )
+        }
+        
+        // Falls noch nicht mit genau diesem Thermostat verbunden, Verbindung aufbauen
+        if connectedPeripheral?.identifier != device.id || !isConnected {
+            connect(to: device)
+        }
+    }
+    
+    public func connect(to device: DiscoveredDevice) {
+        if let peripheral = device.peripheral ?? discoveredPeripherals.first(where: { $0.identifier == device.id }) {
+            connect(to: peripheral)
+        } else {
+            // Versuche das Peripheral über CoreBluetooth anhand der bekannten UUID abzurufen
+            let retrieved = centralManager.retrievePeripherals(withIdentifiers: [device.id])
+            if let p = retrieved.first {
+                if let idx = discoveredDevices.firstIndex(where: { $0.id == device.id }) {
+                    discoveredDevices[idx].peripheral = p
+                }
+                if !discoveredPeripherals.contains(where: { $0.identifier == p.identifier }) {
+                    discoveredPeripherals.append(p)
+                }
+                connect(to: p)
+            } else {
+                statusMessage = "Suche \(device.displayName)..."
+                isConnecting = true
+                startConnectionWatchdog(for: device.id, displayName: device.displayName)
+                startScan()
+            }
+        }
+    }
+    
+    public func connect(to peripheral: CBPeripheral) {
+        if let current = connectedPeripheral, current.identifier != peripheral.identifier {
+            centralManager.cancelPeripheralConnection(current)
+        }
+        stopScan()
+        isConnecting = true
+        isConnected = false
+        
+        if !discoveredPeripherals.contains(where: { $0.identifier == peripheral.identifier }) {
+            discoveredPeripherals.append(peripheral)
+        }
+        
+        let saved = loadSavedState(for: peripheral.identifier)
+        let custom = customName(for: peripheral.identifier)
+        let displayName = custom ?? peripheral.name ?? "CC-RT-BLE"
+        
+        statusMessage = "Verbinde mit \(displayName)..."
+        AppLogger.shared.log("BLE", "Verbinde mit \(displayName) (ID: \(peripheral.identifier.uuidString.prefix(8)))")
+        connectedPeripheral = peripheral
+        peripheral.delegate = self
+        
+        if var s = saved {
+            s.customName = custom
+            s.targetTemperature = s.currentEffectiveTemperature
+            thermostat = s
+        } else {
+            thermostat = Thermostat(
+                id: peripheral.identifier,
+                name: peripheral.name ?? "CC-RT-BLE",
+                customName: custom
+            )
+        }
+        
+        // Sofort sichern, damit es permanent erhalten bleibt
+        saveCurrentState()
+        startConnectionWatchdog(for: peripheral.identifier, displayName: displayName)
+        
+        // Keine modalen System-Popups bei Trennung anzeigen (NotifyOnDisconnection / Connection entfernt)
+        centralManager.connect(peripheral, options: nil)
+    }
+    
+    private func startConnectionWatchdog(for targetId: UUID, displayName: String) {
+        connectionWatchdogTimer?.invalidate()
+        connectionWatchdogTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            if self.isConnecting && !self.isConnected && (self.connectedPeripheral?.identifier == targetId || self.thermostat?.id == targetId) {
+                self.isConnecting = false
+                self.statusMessage = "\(displayName) aktuell nicht erreichbar (Offline)"
+                AppLogger.shared.log("BLE", "Verbindungs-Timeout für \(displayName) – starte Hintergrundsuche")
+                self.startScan()
+            }
+        }
+    }
+    
+    public func disconnect() {
+        connectionWatchdogTimer?.invalidate()
+        connectionWatchdogTimer = nil
+        stopPeriodicStatusPolling()
+        if let peripheral = connectedPeripheral {
+            statusMessage = "Trenne Verbindung..."
+            AppLogger.shared.log("BLE", "Trenne Verbindung zu \(peripheral.name ?? "Gerät")")
+            centralManager.cancelPeripheralConnection(peripheral)
+        }
+        commandCharacteristic = nil
+        connectedPeripheral = nil
+        pairingDetectedThermostat = nil
+        isConnected = false
+        isConnecting = false
+        statusMessage = "Getrennt"
+    }
+    
+    // MARK: - eQ-3 Protokoll Befehle
+    
+    // MARK: - Periodische Statusabfrage & Stellmotor-Tracking
+    
+    private func startPeriodicStatusPolling() {
+        statusPollTimer?.invalidate()
+        // Fragt alle 12 Sekunden aktuellen Status & Ventilposition ab
+        statusPollTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: true) { [weak self] _ in
+            guard let self = self, self.isConnected else { return }
+            self.syncClockAndQueryStatus()
+        }
+    }
+    
+    private func stopPeriodicStatusPolling() {
+        statusPollTimer?.invalidate()
+        statusPollTimer = nil
+    }
+    
+    /// Führt gestaffelte Status-Abfragen nach einem Steuerbefehl durch,
+    /// damit die sich langsam ändernde Ventilöffnung des Stellmotors erfasst wird
+    private func schedulePostCommandQueries() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self = self, self.isConnected else { return }
+            self.syncClockAndQueryStatus()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+            guard let self = self, self.isConnected else { return }
+            self.syncClockAndQueryStatus()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+            guard let self = self, self.isConnected else { return }
+            self.syncClockAndQueryStatus()
+        }
+    }
+    
+    // MARK: - eQ-3 Protokoll Befehle
+    
+    /// Setzt die Zieltemperatur (4.5°C bis 30.0°C in 0.5°C Schritten)
+    public func setTemperature(_ temperature: Double) {
+        let clamped = max(4.5, min(30.0, temperature))
+        let tempVal = UInt8(round(clamped * 2.0))
+        
+        thermostat?.targetTemperature = clamped
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].lastTemperature = clamped
+        }
+        saveCurrentState()
+        
+        let payload: [UInt8] = [0x41, tempVal]
+        statusMessage = "Setze \(String(format: "%.1f", clamped))°C..."
+        sendBytes(payload)
+        schedulePostCommandQueries()
+    }
+    
+    /// Modus umschalten: Manuell (0x40 | Temp*2) oder Auto (0x00)
+    public func setMode(manual: Bool) {
+        let currentTemp = thermostat?.targetTemperature ?? 20.0
+        let clamped = max(4.5, min(30.0, currentTemp))
+        let tempVal = UInt8(round(clamped * 2.0))
+        
+        // Auto: [0x40, 0x00], Manuell: [0x40, 0x40 | tempVal]
+        let payload: [UInt8] = manual ? [0x40, 0x40 | tempVal] : [0x40, 0x00]
+        
+        thermostat?.isManual = manual
+        thermostat?.isBoost = false
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].isManual = manual
+            discoveredDevices[idx].isBoost = false
+        }
+        saveCurrentState()
+        
+        statusMessage = manual ? "Schalte auf Manuell..." : "Schalte auf Auto..."
+        sendBytes(payload)
+        schedulePostCommandQueries()
+    }
+    
+    /// Boost-Modus aktivieren (0x01) oder beenden (0x00)
+    public func setBoost(active: Bool) {
+        let payload: [UInt8] = [0x45, active ? 0x01 : 0x00]
+        thermostat?.isBoost = active
+        if active {
+            // Im Boost-Modus fährt eQ-3 das Ventil fest auf 80% Öffnung
+            thermostat?.valvePosition = 80
+        }
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].isBoost = active
+            if active {
+                discoveredDevices[idx].valvePosition = 80
+            }
+        }
+        saveCurrentState()
+        
+        statusMessage = active ? "Boost aktiviert (80%)" : "Boost beendet"
+        sendBytes(payload)
+        schedulePostCommandQueries()
+    }
+    
+    /// Komfort-Temperatur aktivieren (0x43)
+    public func setComfort() {
+        statusMessage = "Komfort-Temperatur..."
+        sendBytes([0x43])
+        schedulePostCommandQueries()
+    }
+    
+    /// Eco-Temperatur aktivieren (0x44)
+    public func setEco() {
+        statusMessage = "Eco-Temperatur..."
+        sendBytes([0x44])
+        schedulePostCommandQueries()
+    }
+    
+    /// Kindersicherung ein-/ausschalten
+    public func setLock(locked: Bool) {
+        let payload: [UInt8] = [0x80, locked ? 0x01 : 0x00]
+        thermostat?.isLocked = locked
+        saveCurrentState()
+        
+        statusMessage = locked ? "Tastensperre aktiv" : "Tastensperre aus"
+        sendBytes(payload)
+    }
+    
+    /// Fragt das Tages-Heizprogramm per 0x20 vom Thermostat ab
+    public func querySchedule(dayIndex: Int) {
+        guard isConnected else { return }
+        isFetchingSchedule = true
+        // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
+        let eq3DayIndex = UInt8((dayIndex + 2) % 7)
+        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
+        AppLogger.shared.log("CMD", "Frage Zeitplan für \(dayName) ab (eQ-3 Tag \(eq3DayIndex))...")
+        sendBytes([0x20, eq3DayIndex])
+    }
+    
+    /// Tages-Heizprogramm (Wochenprofil) per 0x10 an das Thermostat übertragen
+    public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) {
+        // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
+        let eq3DayIndex = UInt8((dayIndex + 2) % 7)
+        var payload: [UInt8] = [0x10, eq3DayIndex]
+        
+        // Reihenfolge im eQ-3 Protokoll: [Zieltemperatur * 2, Endzeitpunkt (Raster 10 Min)]
+        for slot in slots.prefix(7) {
+            payload.append(slot.tempValue)
+            payload.append(slot.timeValue)
+        }
+        
+        // Mit 24:00 (144) abschließen, falls noch nicht erreicht
+        if let last = slots.last, last.timeValue < 144 {
+            payload.append(last.tempValue)
+            payload.append(144)
+        }
+        
+        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
+        statusMessage = "Übertrage Programm für \(dayName)..."
+        AppLogger.shared.log("CMD", "Sende Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)): \(payload.count) Bytes")
+        sendBytes(payload)
+        
+        if var current = thermostat {
+            if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == dayIndex }) {
+                current.weeklySchedule[idx].slots = slots
+            } else {
+                current.weeklySchedule.append(DaySchedule(dayIndex: dayIndex, slots: slots))
+            }
+            thermostat = current
+            saveCurrentState()
+        }
+        
+        // Nach dem Senden Zeit & Status abfragen, damit das Thermostat das neue Profil
+        // für die aktuelle Uhrzeit sofort auswertet und die neue Solltemperatur zurückliefert
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.syncClockAndQueryStatus()
+        }
+    }
+    
+    /// Synchronisiert Datum und Uhrzeit mit dem iPhone und fordert Status an
+    public func syncClockAndQueryStatus() {
+        let now = Date()
+        thermostat?.lastSyncedDate = now
+        saveCurrentState()
+        
+        let calendar = Calendar.current
+        let year = UInt8(calendar.component(.year, from: now) - 2000)
+        let month = UInt8(calendar.component(.month, from: now))
+        let day = UInt8(calendar.component(.day, from: now))
+        let hour = UInt8(calendar.component(.hour, from: now))
+        let minute = UInt8(calendar.component(.minute, from: now))
+        let second = UInt8(calendar.component(.second, from: now))
+        
+        let payload: [UInt8] = [0x03, year, month, day, hour, minute, second]
+        statusMessage = "Synchronisiere..."
+        sendBytes(payload)
+    }
+    
+    private func sendBytes(_ bytes: [UInt8]) {
+        guard let peripheral = connectedPeripheral,
+              let characteristic = commandCharacteristic else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
+        
+        let hex = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        AppLogger.shared.log("CMD", "Sende [\(hex)]")
+        
+        let data = Data(bytes)
+        let writeType: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
+        peripheral.writeValue(data, for: characteristic, type: writeType)
+    }
+}
+
+// MARK: - CBCentralManagerDelegate
+extension ThermostatManager: CBCentralManagerDelegate {
+    public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        bluetoothState = central.state
+        switch central.state {
+        case .poweredOn:
+            // Bekannte Thermostate direkt bei CoreBluetooth re-identifizieren
+            let knownUUIDs = discoveredDevices.map { $0.id }
+            if !knownUUIDs.isEmpty {
+                let retrieved = central.retrievePeripherals(withIdentifiers: knownUUIDs)
+                for p in retrieved {
+                    if let idx = discoveredDevices.firstIndex(where: { $0.id == p.identifier }) {
+                        discoveredDevices[idx].peripheral = p
+                    }
+                    if !discoveredPeripherals.contains(where: { $0.identifier == p.identifier }) {
+                        discoveredPeripherals.append(p)
+                    }
+                }
+            }
+            
+            statusMessage = discoveredDevices.isEmpty ? "Suche nach eQ-3 Thermostaten..." : "Bereit (\(discoveredDevices.count) Thermostate)"
+            // Automatisch scannen, damit Live-RSSI und Geräte sofort aktiv sind
+            startScan()
+            
+        case .poweredOff:
+            statusMessage = "Bluetooth ist ausgeschaltet"
+            disconnect()
+        case .unauthorized:
+            statusMessage = "Bluetooth-Zugriff verweigert"
+        case .unsupported:
+            statusMessage = "BLE nicht unterstützt"
+        default:
+            statusMessage = "Bluetooth: \(central.state.rawValue)"
+        }
+    }
+    
+    public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
+        // Ignoriere explizit gelöschte Geräte
+        guard !deletedDeviceIds.contains(peripheral.identifier.uuidString) else { return }
+        
+        let advertisedName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        let name = peripheral.name ?? advertisedName ?? ""
+        
+        let serviceUUIDs = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        let hasMatchingService = serviceUUIDs.contains(Self.serviceUUID1) || serviceUUIDs.contains(Self.serviceUUID2)
+        let isMatchingName = name.contains("CC-RT") || name.contains("eQ-3") || name.contains("Calor") || name.contains("Thermostat")
+        
+        guard isMatchingName || hasMatchingService else { return }
+        
+        let displayName = name.isEmpty ? "CC-RT-BLE" : name
+        let rssiVal = RSSI.intValue
+        let validRSSI = (rssiVal <= 0 && rssiVal > -110) ? rssiVal : -75
+        let now = Date()
+        
+        let custom = customName(for: peripheral.identifier)
+        
+        // Pairing-Kandidat: Nur wenn das Signal extrem nah/stark ist
+        let isStrongSignal = validRSSI >= -68
+        
+        let savedState = loadSavedState(for: peripheral.identifier)
+        let savedTemp = savedState?.targetTemperature
+        let savedManual = savedState?.isManual
+        let savedBoost = savedState?.isBoost
+        let savedValve = savedState?.valvePosition
+        let savedBattery = savedState?.isLowBattery
+        
+        let device = DiscoveredDevice(
+            id: peripheral.identifier,
+            peripheral: peripheral,
+            name: displayName,
+            customName: custom,
+            rssi: validRSSI,
+            lastSeen: now,
+            isPairingCandidate: isStrongSignal,
+            lastTemperature: savedTemp,
+            isManual: savedManual,
+            isBoost: savedBoost,
+            valvePosition: savedValve,
+            isLowBattery: savedBattery
+        )
+        
+        // 1. Ist das Gerät bereits in "Meine Thermostate"?
+        if let index = discoveredDevices.firstIndex(where: { $0.id == peripheral.identifier }) {
+            discoveredDevices[index].peripheral = peripheral
+            discoveredDevices[index].name = displayName
+            discoveredDevices[index].customName = custom
+            discoveredDevices[index].rssi = validRSSI
+            discoveredDevices[index].lastSeen = now
+            discoveredDevices[index].isPairingCandidate = isStrongSignal
+            if discoveredDevices[index].lastTemperature == nil {
+                discoveredDevices[index].lastTemperature = savedTemp
+            }
+            if discoveredDevices[index].isManual == nil {
+                discoveredDevices[index].isManual = savedManual
+            }
+            if discoveredDevices[index].isBoost == nil {
+                discoveredDevices[index].isBoost = savedBoost
+            }
+            if discoveredDevices[index].valvePosition == nil {
+                discoveredDevices[index].valvePosition = savedValve
+            }
+            if discoveredDevices[index].isLowBattery == nil {
+                discoveredDevices[index].isLowBattery = savedBattery
+            }
+        } else if custom != nil {
+            // Hat einen benutzerdefinierten Raumnamen -> zu meinen Thermostaten
+            discoveredDevices.append(device)
+            sortDevicesAlphabetically()
+        } else if discoveredDevices.isEmpty {
+            // Noch gar keine Thermostate in der App (Ersteinrichtung) -> anzeigen
+            discoveredDevices.append(device)
+            sortDevicesAlphabetically()
+        } else {
+            // Unbekanntes Gerät ohne Raumnamen -> in unassignedDevices halten (flutet nicht die Hauptliste!)
+            if let uIdx = unassignedDevices.firstIndex(where: { $0.id == peripheral.identifier }) {
+                unassignedDevices[uIdx].peripheral = peripheral
+                unassignedDevices[uIdx].rssi = validRSSI
+                unassignedDevices[uIdx].lastSeen = now
+                unassignedDevices[uIdx].isPairingCandidate = isStrongSignal
+            } else {
+                unassignedDevices.append(device)
+            }
+        }
+        
+        if !discoveredPeripherals.contains(where: { $0.identifier == peripheral.identifier }) {
+            discoveredPeripherals.append(peripheral)
+        }
+        
+        // Grundsätzlich alphabetisch nach Gerätename sortieren!
+        sortDevicesAlphabetically()
+        
+        if isStrongSignal && (pairingDetectedThermostat?.id != peripheral.identifier || pairingDetectedThermostat == nil) && !isConnected {
+            pairingDetectedThermostat = device
+            
+            #if canImport(UIKit)
+            DispatchQueue.main.async {
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.success)
+            }
+            #endif
+            
+            if autoConnectOnPair && !isConnecting && !isConnected {
+                connect(to: peripheral)
+            }
+        }
+        
+        // Falls der Nutzer dieses Gerät angetippt hat und darauf gewartet wird:
+        if isConnecting && !isConnected && thermostat?.id == peripheral.identifier {
+            connect(to: peripheral)
+        }
+    }
+    
+    public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        connectionWatchdogTimer?.invalidate()
+        connectionWatchdogTimer = nil
+        isConnecting = false
+        isConnected = true
+        pairingDetectedThermostat = nil
+        let custom = customName(for: peripheral.identifier)
+        let displayName = custom ?? peripheral.name ?? "CC-RT-BLE"
+        statusMessage = "Verbunden mit \(displayName)"
+        AppLogger.shared.log("BLE", "Verbunden mit \(displayName)")
+        
+        if let idx = discoveredDevices.firstIndex(where: { $0.id == peripheral.identifier }) {
+            discoveredDevices[idx].peripheral = peripheral
+            discoveredDevices[idx].lastSeen = Date()
+        }
+        
+        startPeriodicStatusPolling()
+        peripheral.discoverServices([Self.serviceUUID1, Self.serviceUUID2])
+    }
+    
+    public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        // Nur abbrechen, wenn dieses Peripheral noch das aktuell ausgewählte Ziel ist!
+        guard connectedPeripheral?.identifier == peripheral.identifier else { return }
+        connectionWatchdogTimer?.invalidate()
+        connectionWatchdogTimer = nil
+        isConnecting = false
+        isConnected = false
+        stopPeriodicStatusPolling()
+        statusMessage = "Verbindungsfehler"
+        AppLogger.shared.log("ERROR", "Verbindungsfehler zu \(peripheral.name ?? "Gerät"): \(error?.localizedDescription ?? "Unbekannt")")
+    }
+    
+    public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        // Wichtig: Wenn wir gerade zu einem NEUEN Thermostat gewechselt sind, darf das verspätete Disconnect-Event
+        // des ALTEN Thermostats nicht den Verbindungsaufbau zum neuen Gerät abbrechen!
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            AppLogger.shared.log("BLE", "Vorherige Verbindung getrennt (\(peripheral.name ?? "CC-RT-BLE"))")
+            return
+        }
+        connectionWatchdogTimer?.invalidate()
+        connectionWatchdogTimer = nil
+        isConnecting = false
+        isConnected = false
+        commandCharacteristic = nil
+        pairingDetectedThermostat = nil
+        statusMessage = "Getrennt"
+        stopPeriodicStatusPolling()
+        AppLogger.shared.log("BLE", "Getrennt von \(peripheral.name ?? "Gerät")")
+    }
+}
+
+// MARK: - CBPeripheralDelegate
+extension ThermostatManager: CBPeripheralDelegate {
+    public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard let services = peripheral.services, !services.isEmpty else { return }
+        for service in services {
+            // Alle Characteristics entdecken, um sowohl Command (3fa4...) als auch Notify (d0e8...) zu erfassen
+            peripheral.discoverCharacteristics([Self.commandCharUUID, Self.notifyCharUUID], for: service)
+        }
+    }
+    
+    public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard let characteristics = service.characteristics else { return }
+        
+        for characteristic in characteristics {
+            let uuidStr = characteristic.uuid.uuidString
+            AppLogger.shared.log("BLE", "Gefundene Characteristic: \(uuidStr)")
+            
+            if characteristic.uuid == Self.commandCharUUID {
+                self.commandCharacteristic = characteristic
+                if characteristic.properties.contains(.notify) || characteristic.properties.contains(.indicate) {
+                    peripheral.setNotifyValue(true, for: characteristic)
+                }
+            } else if characteristic.uuid == Self.notifyCharUUID {
+                // WICHTIG: eQ-3 CC-RT-BLE sendet alle Status- (0x02) und Zeitplan-Antworten (0x21)
+                // über diese Notify-Characteristic (0x0421 / D0E8434D-CD29-0996-AF41-6C90F4E0EB2A)!
+                peripheral.setNotifyValue(true, for: characteristic)
+                AppLogger.shared.log("BLE", "Empfangskanal aktiviert (\(uuidStr))")
+            }
+        }
+        
+        // Sobald commandCharacteristic gebunden ist, Erst-Status und Zeitplan abrufen
+        if self.commandCharacteristic != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.syncClockAndQueryStatus()
+            }
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                guard let self = self, self.isConnected else { return }
+                let weekday = Calendar.current.component(.weekday, from: Date())
+                let todayUIIndex = (weekday + 5) % 7
+                self.querySchedule(dayIndex: todayUIIndex)
+            }
+        }
+    }
+    
+    public func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if let error = error {
+            // Hinweis: Die eQ-3 Firmware besitzt auf D0E8434D keinen Standard-0x2902-CCCD-Descriptor,
+            // liefert nach setNotifyValue(true) aber dennoch alle Notifications zuverlässig an iOS aus.
+            // Daher diesen harmlosen Descriptor-Hinweis von D0E8434D stumm ignorieren.
+            if characteristic.uuid == Self.notifyCharUUID {
+                return
+            }
+            AppLogger.shared.log("ERROR", "Notify-Fehler für \(characteristic.uuid.uuidString): \(error.localizedDescription)")
+        } else {
+            AppLogger.shared.log("BLE", "Notify aktiv (\(characteristic.isNotifying)) für \(characteristic.uuid.uuidString)")
+        }
+    }
+    
+    public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard let data = characteristic.value, !data.isEmpty else { return }
+        let bytes = [UInt8](data)
+        let hex = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        
+        // eQ-3 Statusantwort beginnt typischerweise mit 0x02
+        if bytes.count >= 6 && bytes[0] == 0x02 {
+            let modeFlags = bytes[2]
+            let valvePct = Int(bytes[3])
+            let targetTemp = Double(bytes[5]) / 2.0
+            
+            let isManual = (modeFlags & 0x01) != 0
+            let isHoliday = (modeFlags & 0x02) != 0
+            let isBoost = (modeFlags & 0x04) != 0
+            let isDst = (modeFlags & 0x08) != 0
+            let isWindowOpen = (modeFlags & 0x10) != 0
+            let isLocked = (modeFlags & 0x20) != 0
+            let isLowBattery = (modeFlags & 0x80) != 0
+            
+            // Bei aktivem Boost steuert eQ-3 das Ventil mechanisch fest auf 80%,
+            // meldet im PI-Regelfeld bytes[3] jedoch herstellerseitig oft 0%.
+            let effectiveValve = isBoost ? (valvePct > 0 ? valvePct : 80) : valvePct
+            
+            AppLogger.shared.log("STATUS", "Empfangen: Soll \(targetTemp)°C, Ventil \(effectiveValve)% (PI: \(valvePct)%), Modus: 0x\(String(format: "%02X", modeFlags)) [Boost=\(isBoost), Manuell=\(isManual)] [\(hex)]")
+            
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                var current = self.thermostat ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
+                current.targetTemperature = targetTemp
+                current.valvePosition = effectiveValve
+                current.isManual = isManual
+                current.isHoliday = isHoliday
+                current.isBoost = isBoost
+                current.isDst = isDst
+                current.isWindowOpen = isWindowOpen
+                current.isLocked = isLocked
+                current.isLowBattery = isLowBattery
+                current.lastUpdated = Date()
+                current.lastSyncedDate = Date()
+                if let custom = self.customName(for: peripheral.identifier) {
+                    current.customName = custom
+                }
+                self.thermostat = current
+                self.saveCurrentState()
+                
+                // Auch in der Geräteliste Zustand & Temperatur aktualisieren
+                if let idx = self.discoveredDevices.firstIndex(where: { $0.id == peripheral.identifier }) {
+                    self.discoveredDevices[idx].lastTemperature = targetTemp
+                    self.discoveredDevices[idx].isManual = isManual
+                    self.discoveredDevices[idx].isBoost = isBoost
+                    self.discoveredDevices[idx].valvePosition = effectiveValve
+                    self.discoveredDevices[idx].isLowBattery = isLowBattery
+                }
+                
+                self.statusMessage = "Verbunden (\(String(format: "%.1f", targetTemp))°C, Ventil \(effectiveValve)%)"
+            }
+        }
+        
+        // eQ-3 Zeitplan-Antwort beginnt mit 0x21
+        else if bytes.count >= 4 && bytes[0] == 0x21 {
+            let eq3DayIndex = bytes[1]
+            let uiDayIndex = (Int(eq3DayIndex) + 5) % 7
+            let dayName = DaySchedule.dayNames[min(max(0, uiDayIndex), 6)]
+            
+            var parsedSlots: [ScheduleSlot] = []
+            var idx = 2
+            while idx + 1 < bytes.count {
+                let tempVal = bytes[idx]
+                let timeVal = bytes[idx + 1]
+                idx += 2
+                
+                // Gültigkeit prüfen: 4.5°C (9) bis 30.0°C (60)
+                guard tempVal >= 9 && tempVal <= 60 else { break }
+                
+                let temp = Double(tempVal) / 2.0
+                let hour = Int(timeVal) / 6
+                let minute = (Int(timeVal) % 6) * 10
+                
+                parsedSlots.append(ScheduleSlot(endHour: min(24, hour), endMinute: minute, temperature: temp))
+                
+                if timeVal >= 144 {
+                    break
+                }
+            }
+            
+            AppLogger.shared.log("STATUS", "Empfangen: Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)) mit \(parsedSlots.count) Intervallen: [\(hex)]")
+            
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.isFetchingSchedule = false
+                
+                if !parsedSlots.isEmpty {
+                    var current = self.thermostat ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
+                    if let slotIdx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == uiDayIndex }) {
+                        current.weeklySchedule[slotIdx].slots = parsedSlots
+                    } else {
+                        current.weeklySchedule.append(DaySchedule(dayIndex: uiDayIndex, slots: parsedSlots))
+                    }
+                    self.thermostat = current
+                    self.lastLoadedScheduleDay = uiDayIndex
+                    self.saveCurrentState()
+                }
+            }
+        }
+        // eQ-3 Quittierung für Zeitplan-Speicherung (z.B. [02 02 01])
+        else if bytes.count == 3 && bytes[0] == 0x02 && bytes[1] == 0x02 {
+            let eq3DayIndex = bytes[2]
+            let uiDayIndex = (Int(eq3DayIndex) + 5) % 7
+            let dayName = DaySchedule.dayNames[min(max(0, uiDayIndex), 6)]
+            AppLogger.shared.log("STATUS", "Thermostat hat Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)) erfolgreich gespeichert")
+        } else {
+            AppLogger.shared.log("BLE", "Unbekanntes Paket: [\(hex)]")
+        }
+    }
+    
+    public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if let error = error {
+                self.statusMessage = "Fehler: \(error.localizedDescription)"
+                AppLogger.shared.log("ERROR", "Befehl nicht übernommen: \(error.localizedDescription)")
+            } else {
+                // Stabil setzen ohne rekursiven Loop!
+                self.statusMessage = "Einstellung übertragen"
+                AppLogger.shared.log("CMD", "Befehl vom Thermostat quittiert")
+            }
+        }
+    }
+}
