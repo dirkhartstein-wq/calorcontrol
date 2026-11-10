@@ -450,18 +450,22 @@ public struct ContentView: View {
                                         .foregroundColor(.orange)
                                         .cornerRadius(6)
                                     } else {
-                                        // Online / Offline Verbindungsstatus pro Gerät
+                                        // Online / Erreichbar / Kein Signal Status pro Gerät
+                                        let isReachable = device.isRecentlySeen
+                                        let pillColor: Color = isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isReachable ? .blue : Color(.systemGray3)))
+                                        let pillText: String = isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : (isReachable ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal")))
+                                        let pillBg: Color = isDeviceConnected ? Color.green.opacity(0.14) : (isDeviceConnecting ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
                                         HStack(spacing: 4) {
                                             Circle()
-                                                .fill(isDeviceConnected ? Color.green : (isDeviceConnecting ? Color.orange : Color(.systemGray3)))
+                                                .fill(pillColor)
                                                 .frame(width: 7, height: 7)
-                                            Text(isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : "Offline"))
+                                            Text(pillText)
                                                 .font(.caption2.weight(.semibold))
                                         }
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(isDeviceConnected ? Color.green.opacity(0.14) : (isDeviceConnecting ? Color.orange.opacity(0.14) : Color(.tertiarySystemFill)))
-                                        .foregroundColor(isDeviceConnected ? .green : (isDeviceConnecting ? .orange : .secondary))
+                                        .background(pillBg)
+                                        .foregroundColor(isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isReachable ? .blue : .secondary)))
                                         .cornerRadius(6)
                                     }
                                     

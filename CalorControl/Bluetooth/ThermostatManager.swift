@@ -96,6 +96,10 @@ public struct DiscoveredDevice: Identifiable, Equatable {
         peripheral != nil && Date().timeIntervalSince(lastSeen) < 180
     }
     
+    public var isRecentlySeen: Bool {
+        Date().timeIntervalSince(lastSeen) < 45
+    }
+    
     public static func == (lhs: DiscoveredDevice, rhs: DiscoveredDevice) -> Bool {
         lhs.id == rhs.id &&
         lhs.rssi == rhs.rssi &&
@@ -149,7 +153,9 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var statusPollTimer: Timer?
     private var scheduleCheckTimer: Timer?
     private var connectionWatchdogTimer: Timer?
+    private var scanTimeoutTimer: Timer?
     private var seenInCurrentScan: Set<UUID> = []
+    private var totalBLEPacketsInScan: Set<UUID> = []
     private var backgroundObserver: NSObjectProtocol?
     private var foregroundObserver: NSObjectProtocol?
     
@@ -295,7 +301,7 @@ public class ThermostatManager: NSObject, ObservableObject {
                 customName: custom,
                 roomName: room,
                 rssi: state?.rssi ?? -75,
-                lastSeen: state?.lastUpdated ?? Date.distantPast,
+                lastSeen: Date.distantPast,
                 isPairingCandidate: false,
                 lastTemperature: state?.currentEffectiveTemperature ?? state?.targetTemperature,
                 isManual: state?.isManual,
@@ -813,9 +819,10 @@ public class ThermostatManager: NSObject, ObservableObject {
         guard !isScanning else { return }
         
         seenInCurrentScan.removeAll()
+        totalBLEPacketsInScan.removeAll()
         isScanning = true
         statusMessage = "Suche nach eQ-3 Thermostaten..."
-        AppLogger.shared.log("BLE", "Suchlauf gestartet")
+        AppLogger.shared.log("BLE", "Suchlauf gestartet (12s)")
         
         // Prüfen, ob bereits verbundene eQ-3 Peripherals im System bekannt sind
         let alreadyConnected = centralManager.retrieveConnectedPeripherals(withServices: [Self.serviceUUID1, Self.serviceUUID2])
@@ -835,14 +842,35 @@ public class ThermostatManager: NSObject, ObservableObject {
             withServices: nil,
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
         )
+        
+        scanTimeoutTimer?.invalidate()
+        scanTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: false) { [weak self] _ in
+            guard let self = self, self.isScanning else { return }
+            self.stopScan(completedAutomatically: true)
+        }
     }
     
-    public func stopScan() {
+    public func stopScan(completedAutomatically: Bool = false) {
+        scanTimeoutTimer?.invalidate()
+        scanTimeoutTimer = nil
         centralManager.stopScan()
         isScanning = false
-        AppLogger.shared.log("BLE", "Suchlauf beendet")
-        if connectedPeripheral == nil {
-            statusMessage = "Bereit"
+        
+        let seenKnown = discoveredDevices.filter { $0.isRecentlySeen }.count
+        if completedAutomatically {
+            AppLogger.shared.log("BLE", "Suchlauf abgeschlossen: \(seenKnown)/\(discoveredDevices.count) Thermostate in Reichweite (\(totalBLEPacketsInScan.count) BLE-Signale gesamt)")
+        } else {
+            AppLogger.shared.log("BLE", "Suchlauf beendet")
+        }
+        
+        if connectedPeripheral == nil && !isConnecting {
+            if !discoveredDevices.isEmpty {
+                statusMessage = seenKnown > 0
+                    ? "\(seenKnown) von \(discoveredDevices.count) Thermostaten in Reichweite"
+                    : "Keine Thermostate gefunden (\(totalBLEPacketsInScan.count) andere BLE-Signale)"
+            } else {
+                statusMessage = unassignedDevices.isEmpty ? "Keine eQ-3 Thermostate gefunden" : "\(unassignedDevices.count) neues Thermostat gefunden"
+            }
         }
     }
     
@@ -1319,6 +1347,8 @@ extension ThermostatManager: CBCentralManagerDelegate {
     }
     
     public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
+        totalBLEPacketsInScan.insert(peripheral.identifier)
+        
         // Ignoriere explizit gelöschte Geräte
         guard !deletedDeviceIds.contains(peripheral.identifier.uuidString) else { return }
         
@@ -1328,7 +1358,12 @@ extension ThermostatManager: CBCentralManagerDelegate {
         
         let serviceUUIDs = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
         let hasMatchingService = serviceUUIDs.contains(Self.serviceUUID1) || serviceUUIDs.contains(Self.serviceUUID2)
-        let isMatchingName = name.contains("CC-RT") || name.contains("eQ-3") || name.contains("Calor") || name.contains("Thermostat")
+        let isMatchingName = name.localizedCaseInsensitiveContains("cc-rt")
+            || name.localizedCaseInsensitiveContains("eq-3")
+            || name.localizedCaseInsensitiveContains("eq3")
+            || name.localizedCaseInsensitiveContains("eqiva")
+            || name.localizedCaseInsensitiveContains("calor")
+            || name.localizedCaseInsensitiveContains("thermostat")
         
         guard isKnownInList || isMatchingName || hasMatchingService else { return }
         

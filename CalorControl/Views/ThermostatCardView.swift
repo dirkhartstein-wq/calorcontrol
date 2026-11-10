@@ -62,18 +62,20 @@ public struct ThermostatCardView: View {
                             .foregroundColor(.secondary)
                             .padding(.trailing, 4)
                     } else {
-                        // Verbindungs-Pille
+                        // Verbindungs- & Signal-Pille
+                        let pillColor: Color = isConnected ? .green : (isConnecting ? .orange : (device.isRecentlySeen ? .blue : Color(.systemGray3)))
+                        let pillText: String = isConnected ? "Online" : (isConnecting ? "Verbinde..." : (device.isRecentlySeen ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal")))
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(isConnected ? Color.green : (isConnecting ? Color.orange : Color(.systemGray3)))
+                                .fill(pillColor)
                                 .frame(width: 7, height: 7)
-                            Text(isConnected ? "Online" : (isConnecting ? "Verbinde..." : "Bereit"))
+                            Text(pillText)
                                 .font(.caption2.weight(.medium))
-                                .foregroundColor(isConnected ? .green : (isConnecting ? .orange : .secondary))
+                                .foregroundColor(isConnected ? .green : (isConnecting ? .orange : (device.isRecentlySeen ? .blue : .secondary)))
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(Color(.tertiarySystemFill))
+                        .background(isConnected ? Color.green.opacity(0.14) : (device.isRecentlySeen ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
                         .cornerRadius(8)
                     }
                 }
