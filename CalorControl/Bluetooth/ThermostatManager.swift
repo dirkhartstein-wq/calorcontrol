@@ -810,6 +810,8 @@ public class ThermostatManager: NSObject, ObservableObject {
             return
         }
         
+        guard !isScanning else { return }
+        
         seenInCurrentScan.removeAll()
         isScanning = true
         statusMessage = "Suche nach eQ-3 Thermostaten..."
@@ -818,6 +820,8 @@ public class ThermostatManager: NSObject, ObservableObject {
         // Prüfen, ob bereits verbundene eQ-3 Peripherals im System bekannt sind
         let alreadyConnected = centralManager.retrieveConnectedPeripherals(withServices: [Self.serviceUUID1, Self.serviceUUID2])
         for p in alreadyConnected {
+            let name = customName(for: p.identifier) ?? p.name ?? p.identifier.uuidString.prefix(8).description
+            AppLogger.shared.log("BLE", "System-Hinweis: \(name) [ID: \(p.identifier.uuidString.prefix(8))] wird bereits vom iOS-System als verbunden gemeldet")
             if let idx = discoveredDevices.firstIndex(where: { $0.id == p.identifier }) {
                 discoveredDevices[idx].peripheral = p
                 discoveredDevices[idx].lastSeen = Date()
@@ -1328,7 +1332,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         
         if !seenInCurrentScan.contains(peripheral.identifier) {
             seenInCurrentScan.insert(peripheral.identifier)
-            AppLogger.shared.log("BLE", "Signal empfangen: \(custom ?? displayName) (RSSI: \(validRSSI) dBm)")
+            AppLogger.shared.log("BLE", "Signal empfangen: \(custom ?? displayName) [ID: \(peripheral.identifier.uuidString.prefix(8))] (RSSI: \(validRSSI) dBm, bekannt=\(isKnownInList))")
         }
         
         // Pairing-Kandidat: Nur für neue/unbekannte Geräte in unmittelbarer Nähe
