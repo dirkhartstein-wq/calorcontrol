@@ -1514,10 +1514,11 @@ extension ThermostatManager: CBCentralManagerDelegate {
     }
     
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        let errorSuffix = error != nil ? " (\(error!.localizedDescription))" : ""
         // Wichtig: Wenn wir gerade zu einem NEUEN Thermostat gewechselt sind, darf das verspätete Disconnect-Event
         // des ALTEN Thermostats nicht den Verbindungsaufbau zum neuen Gerät abbrechen!
         guard connectedPeripheral?.identifier == peripheral.identifier else {
-            AppLogger.shared.log("BLE", "Vorherige Verbindung getrennt (\(peripheral.name ?? "CC-RT-BLE"))")
+            AppLogger.shared.log("BLE", "Vorherige Verbindung getrennt (\(peripheral.name ?? "CC-RT-BLE"))\(errorSuffix)")
             return
         }
         connectionWatchdogTimer?.invalidate()
@@ -1526,9 +1527,10 @@ extension ThermostatManager: CBCentralManagerDelegate {
         isConnected = false
         commandCharacteristic = nil
         pairingDetectedThermostat = nil
-        statusMessage = "Getrennt"
+        statusMessage = error != nil ? "Verbindung abgebrochen" : "Getrennt"
         stopPeriodicStatusPolling()
-        AppLogger.shared.log("BLE", "Getrennt von \(peripheral.name ?? "Gerät")")
+        let displayName = customName(for: peripheral.identifier) ?? peripheral.name ?? "Gerät"
+        AppLogger.shared.log("BLE", "Getrennt von \(displayName)\(errorSuffix)")
     }
 }
 

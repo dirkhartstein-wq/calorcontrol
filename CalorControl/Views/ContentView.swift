@@ -101,15 +101,19 @@ public struct ContentView: View {
                         .hidden()
                     )
                     .toolbar {
-                        ToolbarItemGroup(placement: .navigationBarLeading) {
-                            Button(action: { showSettingsSheet = true }) {
-                                Image(systemName: "gearshape")
-                            }
-                            Button(action: { showBackupSheet = true }) {
-                                Image(systemName: "arrow.triangle.2.circlepath.icloud")
-                            }
-                            Button(action: { showLogSheet = true }) {
-                                Image(systemName: "text.alignleft")
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Menu {
+                                Button(action: { showSettingsSheet = true }) {
+                                    Label("Design & Einstellungen", systemImage: "gearshape")
+                                }
+                                Button(action: { showBackupSheet = true }) {
+                                    Label("Sicherungen & iCloud", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                }
+                                Button(action: { showLogSheet = true }) {
+                                    Label("Diagnoselog", systemImage: "text.alignleft")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
                             }
                         }
                         ToolbarItemGroup(placement: .navigationBarTrailing) {
