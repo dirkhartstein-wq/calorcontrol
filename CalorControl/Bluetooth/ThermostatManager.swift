@@ -149,6 +149,9 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var statusPollTimer: Timer?
     private var scheduleCheckTimer: Timer?
     private var connectionWatchdogTimer: Timer?
+    private var seenInCurrentScan: Set<UUID> = []
+    private var backgroundObserver: NSObjectProtocol?
+    private var foregroundObserver: NSObjectProtocol?
     
     public override init() {
         super.init()
@@ -156,6 +159,42 @@ public class ThermostatManager: NSObject, ObservableObject {
         loadPersistedDevicesIntoList()
         centralManager = CBCentralManager(delegate: self, queue: .main)
         startScheduleTransitionObserver()
+        setupLifecycleObservers()
+    }
+    
+    deinit {
+        if let obs = backgroundObserver { NotificationCenter.default.removeObserver(obs) }
+        if let obs = foregroundObserver { NotificationCenter.default.removeObserver(obs) }
+    }
+    
+    private func setupLifecycleObservers() {
+        #if canImport(UIKit)
+        backgroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            if self.isConnected || self.isConnecting || self.connectedPeripheral != nil {
+                AppLogger.shared.log("BLE", "App wechselt in Hintergrund – gebe Bluetooth-Verbindung frei")
+                self.disconnect()
+            }
+            if self.isScanning {
+                self.stopScan()
+            }
+        }
+        
+        foregroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            if self.centralManager.state == .poweredOn && !self.isConnected && !self.isConnecting {
+                self.startScan()
+            }
+        }
+        #endif
     }
     
     /// Überwacht alle 15 Sekunden die Uhrzeit, damit bei einem Wechsel des Zeitfensters im Auto-Modus
@@ -771,9 +810,22 @@ public class ThermostatManager: NSObject, ObservableObject {
             return
         }
         
+        seenInCurrentScan.removeAll()
         isScanning = true
         statusMessage = "Suche nach eQ-3 Thermostaten..."
         AppLogger.shared.log("BLE", "Suchlauf gestartet")
+        
+        // Prüfen, ob bereits verbundene eQ-3 Peripherals im System bekannt sind
+        let alreadyConnected = centralManager.retrieveConnectedPeripherals(withServices: [Self.serviceUUID1, Self.serviceUUID2])
+        for p in alreadyConnected {
+            if let idx = discoveredDevices.firstIndex(where: { $0.id == p.identifier }) {
+                discoveredDevices[idx].peripheral = p
+                discoveredDevices[idx].lastSeen = Date()
+            }
+            if !discoveredPeripherals.contains(where: { $0.identifier == p.identifier }) {
+                discoveredPeripherals.append(p)
+            }
+        }
         
         centralManager.scanForPeripherals(
             withServices: nil,
@@ -793,8 +845,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     public func selectAndConnect(to device: DiscoveredDevice) {
         let saved = loadSavedState(for: device.id)
         let custom = customName(for: device.id)
+        let room = roomName(for: device.id)
         if var s = saved {
             s.customName = custom
+            s.roomName = room ?? s.roomName
             self.thermostat = s
         } else {
             self.thermostat = Thermostat(
@@ -804,7 +858,8 @@ public class ThermostatManager: NSObject, ObservableObject {
                 targetTemperature: device.lastTemperature ?? 20.0,
                 valvePosition: device.valvePosition ?? 0,
                 isManual: device.isManual ?? true,
-                isBoost: device.isBoost ?? false
+                isBoost: device.isBoost ?? false,
+                roomName: room
             )
         }
         
@@ -831,6 +886,8 @@ public class ThermostatManager: NSObject, ObservableObject {
             } else {
                 statusMessage = "Suche \(device.displayName)..."
                 isConnecting = true
+                connectedPeripheral = nil
+                commandCharacteristic = nil
                 startConnectionWatchdog(for: device.id, displayName: device.displayName)
                 startScan()
             }
@@ -841,7 +898,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         if let current = connectedPeripheral, current.identifier != peripheral.identifier {
             centralManager.cancelPeripheralConnection(current)
         }
-        stopScan()
+        commandCharacteristic = nil
         isConnecting = true
         isConnected = false
         
@@ -851,22 +908,29 @@ public class ThermostatManager: NSObject, ObservableObject {
         
         let saved = loadSavedState(for: peripheral.identifier)
         let custom = customName(for: peripheral.identifier)
+        let room = roomName(for: peripheral.identifier)
         let displayName = custom ?? peripheral.name ?? "CC-RT-BLE"
         
+        let lastSeenDate = discoveredDevices.first(where: { $0.id == peripheral.identifier })?.lastSeen ?? Date.distantPast
+        let seenAgo = Date().timeIntervalSince(lastSeenDate)
+        let signalHint = seenAgo < 60 ? "Signal vor \(Int(seenAgo))s" : "Noch kein aktuelles Signal"
+        
         statusMessage = "Verbinde mit \(displayName)..."
-        AppLogger.shared.log("BLE", "Verbinde mit \(displayName) (ID: \(peripheral.identifier.uuidString.prefix(8)))")
+        AppLogger.shared.log("BLE", "Verbinde mit \(displayName) (ID: \(peripheral.identifier.uuidString.prefix(8)), \(signalHint))")
         connectedPeripheral = peripheral
         peripheral.delegate = self
         
         if var s = saved {
             s.customName = custom
+            s.roomName = room ?? s.roomName
             s.targetTemperature = s.currentEffectiveTemperature
             thermostat = s
         } else {
             thermostat = Thermostat(
                 id: peripheral.identifier,
                 name: peripheral.name ?? "CC-RT-BLE",
-                customName: custom
+                customName: custom,
+                roomName: room
             )
         }
         
@@ -874,18 +938,32 @@ public class ThermostatManager: NSObject, ObservableObject {
         saveCurrentState()
         startConnectionWatchdog(for: peripheral.identifier, displayName: displayName)
         
-        // Keine modalen System-Popups bei Trennung anzeigen (NotifyOnDisconnection / Connection entfernt)
+        // Verbindung aufbauen; falls noch nicht im Scan gesehen, Scan kurz weiterlaufen lassen
+        if seenAgo >= 30 && !isScanning {
+            startScan()
+        }
         centralManager.connect(peripheral, options: nil)
     }
     
     private func startConnectionWatchdog(for targetId: UUID, displayName: String) {
         connectionWatchdogTimer?.invalidate()
-        connectionWatchdogTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: false) { [weak self] _ in
+        connectionWatchdogTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: false) { [weak self] _ in
             guard let self = self else { return }
             if self.isConnecting && !self.isConnected && (self.connectedPeripheral?.identifier == targetId || self.thermostat?.id == targetId) {
                 self.isConnecting = false
-                self.statusMessage = "\(displayName) aktuell nicht erreichbar (Offline)"
-                AppLogger.shared.log("BLE", "Verbindungs-Timeout für \(displayName) – starte Hintergrundsuche")
+                if let pending = self.connectedPeripheral, pending.identifier == targetId {
+                    self.centralManager.cancelPeripheralConnection(pending)
+                    self.connectedPeripheral = nil
+                }
+                let lastSeenDate = self.discoveredDevices.first(where: { $0.id == targetId })?.lastSeen ?? Date.distantPast
+                let wasSeenRecently = Date().timeIntervalSince(lastSeenDate) < 30.0
+                if wasSeenRecently {
+                    self.statusMessage = "\(displayName) antwortet nicht (ggf. PIN/Batterie prüfen)"
+                    AppLogger.shared.log("BLE", "Timeout für \(displayName): Signal war sichtbar, aber Verbindungsaufbau fehlgeschlagen")
+                } else {
+                    self.statusMessage = "\(displayName) nicht erreichbar (evtl. iPad/Eqiva-App aktiv?)"
+                    AppLogger.shared.log("BLE", "Timeout für \(displayName): Kein Bluetooth-Signal empfangen (evtl. noch mit anderem Gerät verbunden oder Batterie prüfen)")
+                }
                 self.startScan()
             }
         }
@@ -1085,12 +1163,20 @@ public class ThermostatManager: NSObject, ObservableObject {
             discoveredDevices[idx].lastTemperature = target
             
             // Wenn bereits verbunden, sofort Sollwert setzen
-            if isConnected && connectedPeripheral?.identifier == deviceId {
+            if isConnected && connectedPeripheral?.identifier == deviceId && commandCharacteristic != nil {
                 setTemperature(target)
             } else {
                 selectAndConnect(to: discoveredDevices[idx])
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                    self?.setTemperature(target)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    guard let self = self, self.connectedPeripheral?.identifier == deviceId else { return }
+                    if self.isConnected && self.commandCharacteristic != nil {
+                        self.setTemperature(target)
+                    } else if self.isConnecting {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                            guard let self = self, self.isConnected, self.connectedPeripheral?.identifier == deviceId, self.commandCharacteristic != nil else { return }
+                            self.setTemperature(target)
+                        }
+                    }
                 }
             }
         }
@@ -1098,7 +1184,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Fragt das Tages-Heizprogramm per 0x20 vom Thermostat ab
     public func querySchedule(dayIndex: Int) {
-        guard isConnected else { return }
+        guard isConnected, commandCharacteristic != nil else { return }
         isFetchingSchedule = true
         // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
         let eq3DayIndex = UInt8((dayIndex + 2) % 7)
@@ -1222,6 +1308,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         // Ignoriere explizit gelöschte Geräte
         guard !deletedDeviceIds.contains(peripheral.identifier.uuidString) else { return }
         
+        let isKnownInList = discoveredDevices.contains(where: { $0.id == peripheral.identifier })
         let advertisedName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
         let name = peripheral.name ?? advertisedName ?? ""
         
@@ -1229,7 +1316,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         let hasMatchingService = serviceUUIDs.contains(Self.serviceUUID1) || serviceUUIDs.contains(Self.serviceUUID2)
         let isMatchingName = name.contains("CC-RT") || name.contains("eQ-3") || name.contains("Calor") || name.contains("Thermostat")
         
-        guard isMatchingName || hasMatchingService else { return }
+        guard isKnownInList || isMatchingName || hasMatchingService else { return }
         
         let displayName = name.isEmpty ? "CC-RT-BLE" : name
         let rssiVal = RSSI.intValue
@@ -1237,8 +1324,14 @@ extension ThermostatManager: CBCentralManagerDelegate {
         let now = Date()
         
         let custom = customName(for: peripheral.identifier)
+        let room = roomName(for: peripheral.identifier)
         
-        // Pairing-Kandidat: Nur wenn das Signal extrem nah/stark ist
+        if !seenInCurrentScan.contains(peripheral.identifier) {
+            seenInCurrentScan.insert(peripheral.identifier)
+            AppLogger.shared.log("BLE", "Signal empfangen: \(custom ?? displayName) (RSSI: \(validRSSI) dBm)")
+        }
+        
+        // Pairing-Kandidat: Nur für neue/unbekannte Geräte in unmittelbarer Nähe
         let isStrongSignal = validRSSI >= -68
         
         let savedState = loadSavedState(for: peripheral.identifier)
@@ -1253,9 +1346,10 @@ extension ThermostatManager: CBCentralManagerDelegate {
             peripheral: peripheral,
             name: displayName,
             customName: custom,
+            roomName: room ?? savedState?.roomName,
             rssi: validRSSI,
             lastSeen: now,
-            isPairingCandidate: isStrongSignal,
+            isPairingCandidate: !isKnownInList && isStrongSignal,
             lastTemperature: savedTemp,
             isManual: savedManual,
             isBoost: savedBoost,
@@ -1268,9 +1362,12 @@ extension ThermostatManager: CBCentralManagerDelegate {
             discoveredDevices[index].peripheral = peripheral
             discoveredDevices[index].name = displayName
             discoveredDevices[index].customName = custom
+            if let r = room, !r.isEmpty {
+                discoveredDevices[index].roomName = r
+            }
             discoveredDevices[index].rssi = validRSSI
             discoveredDevices[index].lastSeen = now
-            discoveredDevices[index].isPairingCandidate = isStrongSignal
+            discoveredDevices[index].isPairingCandidate = false
             if discoveredDevices[index].lastTemperature == nil {
                 discoveredDevices[index].lastTemperature = savedTemp
             }
@@ -1289,11 +1386,11 @@ extension ThermostatManager: CBCentralManagerDelegate {
         } else if custom != nil {
             // Hat einen benutzerdefinierten Raumnamen -> zu meinen Thermostaten
             discoveredDevices.append(device)
-            sortDevicesAlphabetically()
+            sortDevices()
         } else if discoveredDevices.isEmpty {
             // Noch gar keine Thermostate in der App (Ersteinrichtung) -> anzeigen
             discoveredDevices.append(device)
-            sortDevicesAlphabetically()
+            sortDevices()
         } else {
             // Unbekanntes Gerät ohne Raumnamen -> in unassignedDevices halten (flutet nicht die Hauptliste!)
             if let uIdx = unassignedDevices.firstIndex(where: { $0.id == peripheral.identifier }) {
@@ -1310,10 +1407,8 @@ extension ThermostatManager: CBCentralManagerDelegate {
             discoveredPeripherals.append(peripheral)
         }
         
-        // Grundsätzlich alphabetisch nach Gerätename sortieren!
-        sortDevicesAlphabetically()
-        
-        if isStrongSignal && (pairingDetectedThermostat?.id != peripheral.identifier || pairingDetectedThermostat == nil) && !isConnected {
+        // Auto-Connect bei Pairing NUR für neue / noch nicht eingerichtete Thermostate auslösen
+        if !isKnownInList && isStrongSignal && (pairingDetectedThermostat?.id != peripheral.identifier || pairingDetectedThermostat == nil) && !isConnected {
             pairingDetectedThermostat = device
             
             #if canImport(UIKit)
@@ -1329,7 +1424,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         }
         
         // Falls der Nutzer dieses Gerät angetippt hat und darauf gewartet wird:
-        if isConnecting && !isConnected && thermostat?.id == peripheral.identifier {
+        if isConnecting && !isConnected && thermostat?.id == peripheral.identifier && connectedPeripheral == nil {
             connect(to: peripheral)
         }
     }
@@ -1337,6 +1432,9 @@ extension ThermostatManager: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         connectionWatchdogTimer?.invalidate()
         connectionWatchdogTimer = nil
+        if isScanning {
+            stopScan()
+        }
         isConnecting = false
         isConnected = true
         pairingDetectedThermostat = nil
