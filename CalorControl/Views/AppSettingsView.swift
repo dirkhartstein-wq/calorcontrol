@@ -86,7 +86,7 @@ public struct AppSettingsView: View {
                     HStack {
                         Text("App-Version")
                         Spacer()
-                        Text("1.2.0 (Build 14)")
+                        Text(AppVersion.fullString)
                             .foregroundColor(.secondary)
                     }
                     

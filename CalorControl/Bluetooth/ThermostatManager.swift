@@ -1283,6 +1283,16 @@ extension ThermostatManager: CBCentralManagerDelegate {
             if !knownUUIDs.isEmpty {
                 let retrieved = central.retrievePeripherals(withIdentifiers: knownUUIDs)
                 for p in retrieved {
+                    let stateStr: String
+                    switch p.state {
+                    case .disconnected: stateStr = "disconnected"
+                    case .connecting: stateStr = "connecting"
+                    case .connected: stateStr = "connected"
+                    case .disconnecting: stateStr = "disconnecting"
+                    @unknown default: stateStr = "unknown"
+                    }
+                    let dName = customName(for: p.identifier) ?? p.name ?? "CC-RT-BLE"
+                    AppLogger.shared.log("BLE", "Gerät bekannt: \(dName) [ID: \(p.identifier.uuidString.prefix(8)), iOS-Status=\(stateStr)]")
                     if let idx = discoveredDevices.firstIndex(where: { $0.id == p.identifier }) {
                         discoveredDevices[idx].peripheral = p
                     }
