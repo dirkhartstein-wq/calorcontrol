@@ -491,17 +491,23 @@ public class ThermostatManager: NSObject, ObservableObject {
     /// Weist ein in Reichweite gefundenes Bluetooth-Thermostat einem konfigurierten Raum zu
     public func assignPeripheral(unassigned: DiscoveredDevice, toRoom room: DiscoveredDevice) {
         unassignedDevices.removeAll { $0.id == unassigned.id }
+        if pairingDetectedThermostat?.id == unassigned.id {
+            pairingDetectedThermostat = nil
+        }
         
         var states = loadSavedStates()
         var names = loadCustomNames()
+        var rooms = loadRoomNames()
         
         // Altes Backup-Objekt des Raums holen (inkl. Wochenprogramm & Solltemperatur!)
         let oldState = loadSavedState(for: room.id)
-        let roomName = room.displayName
+        let customDisplayName = room.displayName
+        let assignedRoomChip = rooms[room.id.uuidString] ?? oldState?.roomName ?? room.roomName
         
         // Altes Device-ID aus Speichern entfernen
         states.removeValue(forKey: room.id.uuidString)
         names.removeValue(forKey: room.id.uuidString)
+        rooms.removeValue(forKey: room.id.uuidString)
         
         // Live-CBPeripheral sicherstellen
         let livePeripheral = unassigned.peripheral
@@ -513,16 +519,27 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         
         // Neues Thermostat mit der Bluetooth-UUID dieses Geräts und den Raum-Einstellungen anlegen
-        names[unassigned.id.uuidString] = roomName
+        names[unassigned.id.uuidString] = customDisplayName
+        if let chip = assignedRoomChip, !chip.isEmpty {
+            rooms[unassigned.id.uuidString] = chip
+        }
         let initialTemp = oldState?.currentEffectiveTemperature ?? oldState?.targetTemperature ?? unassigned.lastTemperature ?? 20.0
         let newThermostat = Thermostat(
             id: unassigned.id,
             name: "CC-RT-BLE",
-            customName: roomName,
+            customName: customDisplayName,
             targetTemperature: initialTemp,
             valvePosition: oldState?.valvePosition ?? 0,
             isManual: oldState?.isManual ?? false,
             isBoost: oldState?.isBoost ?? false,
+            roomName: assignedRoomChip,
+            offsetTemperature: oldState?.offsetTemperature ?? 0.0,
+            windowOpenTemperature: oldState?.windowOpenTemperature ?? 12.0,
+            windowOpenDurationMinutes: oldState?.windowOpenDurationMinutes ?? 15,
+            comfortTemperature: oldState?.comfortTemperature ?? 21.0,
+            ecoTemperature: oldState?.ecoTemperature ?? 17.0,
+            firmwareVersion: oldState?.firmwareVersion,
+            lastSyncedDate: oldState?.lastSyncedDate,
             weeklySchedule: oldState?.weeklySchedule ?? DaySchedule.defaultWeek()
         )
         if let data = try? JSONEncoder().encode(newThermostat) {
@@ -530,13 +547,21 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         
         saveCustomNames(names)
+        saveRoomNames(rooms)
         saveSavedStates(states)
+        
+        // Sortier-Reihenfolge ebenfalls auf neue UUID umschreiben
+        if let sortIdx = AppSettingsManager.shared.settings.customSortOrder.firstIndex(of: room.id.uuidString) {
+            AppSettingsManager.shared.settings.customSortOrder[sortIdx] = unassigned.id.uuidString
+            AppSettingsManager.shared.saveSettings()
+        }
         
         let linkedDevice = DiscoveredDevice(
             id: unassigned.id,
             peripheral: livePeripheral,
             name: "CC-RT-BLE",
-            customName: roomName,
+            customName: customDisplayName,
+            roomName: assignedRoomChip,
             rssi: unassigned.rssi,
             lastSeen: Date(),
             isPairingCandidate: false,
@@ -561,7 +586,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         // Detailansicht sofort auf den neu verknüpften Raum schalten und verbinden
         self.thermostat = newThermostat
         selectAndConnect(to: linkedDevice)
-        AppLogger.shared.log("BLE", "Thermostat '\(unassigned.id.uuidString.prefix(8))' erfolgreich Raum '\(roomName)' zugewiesen.")
+        AppLogger.shared.log("BLE", "Thermostat '\(unassigned.id.uuidString.prefix(8))' erfolgreich Raum '\(customDisplayName)' zugewiesen.")
     }
     
     public func sortDevices() {
@@ -1475,6 +1500,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
             } else {
                 unassignedDevices.append(device)
             }
+            unassignedDevices.sort { $0.rssi > $1.rssi }
         }
         
         if !discoveredPeripherals.contains(where: { $0.identifier == peripheral.identifier }) {
@@ -1482,6 +1508,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         }
         
         // Auto-Connect bei Pairing NUR für neue / noch nicht eingerichtete Thermostate auslösen
+        // (auf Zweitgeräten mit noch unverknüpften Backup-Räumen zeigen wir stattdessen die Raum-Zuweisung an!)
         if !isKnownInList && isStrongSignal && (pairingDetectedThermostat?.id != peripheral.identifier || pairingDetectedThermostat == nil) && !isConnected {
             pairingDetectedThermostat = device
             
@@ -1492,7 +1519,8 @@ extension ThermostatManager: CBCentralManagerDelegate {
             }
             #endif
             
-            if autoConnectOnPair && !isConnecting && !isConnected {
+            let hasUnlinkedBackupRooms = discoveredDevices.contains(where: { $0.peripheral == nil })
+            if autoConnectOnPair && !hasUnlinkedBackupRooms && !isConnecting && !isConnected {
                 connect(to: peripheral)
             }
         }

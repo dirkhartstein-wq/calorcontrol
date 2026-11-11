@@ -293,25 +293,26 @@ public struct ContentView: View {
     
     private var scanAndDeviceList: some View {
         List {
-            // Live Pairing Card wenn ein Thermostat auf PAIR geschaltet wurde
+            // Live Pairing Card wenn ein Thermostat im Nahbereich oder auf PAIR erkannt wurde
             if let candidate = manager.pairingDetectedThermostat, !manager.isConnected {
+                let unlinkedRooms = manager.discoveredDevices.filter { $0.peripheral == nil }
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             ZStack {
                                 Circle()
-                                    .fill(Color.orange.opacity(0.2))
+                                    .fill(Color.green.opacity(0.18))
                                     .frame(width: 44, height: 44)
                                 Image(systemName: "radiowaves.left.and.right")
-                                    .foregroundColor(.orange)
+                                    .foregroundColor(.green)
                                     .font(.title3)
                             }
                             
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Thermostat im Anlernmodus!")
+                                Text(unlinkedRooms.isEmpty ? "Thermostat im Anlernmodus!" : "Thermostat direkt vor dir erkannt!")
                                     .font(.headline)
                                     .foregroundColor(.primary)
-                                Text("\(candidate.displayName) • Signal: \(candidate.rssi) dBm")
+                                Text("\(candidate.displayName) • \(proximityDescription(for: candidate.rssi)) (\(candidate.rssi) dBm)")
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                             }
@@ -320,7 +321,9 @@ public struct ContentView: View {
                         }
                         
                         HStack {
-                            Text("Stellrad wurde gedrückt. Jetzt mit diesem Thermostat verbinden:")
+                            Text(unlinkedRooms.isEmpty
+                                 ? "Stellrad wurde gedrückt. Jetzt mit diesem Thermostat verbinden:"
+                                 : "Welcher Raum befindet sich direkt vor dir?")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                             
@@ -328,6 +331,43 @@ public struct ContentView: View {
                             
                             if manager.isConnecting && manager.connectedPeripheral?.identifier == candidate.id {
                                 ProgressView()
+                            } else if !unlinkedRooms.isEmpty {
+                                Menu {
+                                    Section("Noch nicht verknüpfte Räume") {
+                                        ForEach(unlinkedRooms) { room in
+                                            Button("Mit '\(room.displayName)' verknüpfen") {
+                                                let idx = manager.discoveredDevices.firstIndex(where: { $0.id == room.id }) ?? 0
+                                                if !store.isProUnlocked && idx >= StoreManager.freeDeviceLimit {
+                                                    showProUpgradeSheet = true
+                                                } else {
+                                                    manager.assignPeripheral(unassigned: candidate, toRoom: room)
+                                                    showingDetail = true
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Section {
+                                        Button("Als neuen Raum koppeln") {
+                                            if !store.canAddAnotherDevice(currentCount: manager.discoveredDevices.count) {
+                                                showProUpgradeSheet = true
+                                            } else {
+                                                manager.selectAndConnect(to: candidate)
+                                                showingDetail = true
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text("Raum zuweisen")
+                                        Image(systemName: "chevron.down")
+                                    }
+                                    .font(.subheadline.bold())
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(Color.orange)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(9)
+                                }
                             } else {
                                 Button("Koppeln") {
                                     let isAlreadyFirst = manager.discoveredDevices.first?.id == candidate.id
@@ -346,7 +386,7 @@ public struct ContentView: View {
                     }
                     .padding(.vertical, 4)
                 } header: {
-                    Label("Aktives Anlernen", systemImage: "sparkles")
+                    Label("Nahbereichs-Erkennung", systemImage: "sparkles")
                         .foregroundColor(.orange)
                 }
             }
@@ -587,30 +627,74 @@ public struct ContentView: View {
                 }
             }
             
-            // Nicht zugeordnete Geräte in Reichweite (falls iPad neue Signale empfängt)
+            // Nicht zugeordnete Geräte in Reichweite (nach Signalstärke sortiert – das nächste zuerst!)
             if !manager.unassignedDevices.isEmpty {
-                Section(header: Text("Nicht zugeordnete Geräte in Reichweite (\(manager.unassignedDevices.count))")) {
-                    ForEach(manager.unassignedDevices) { dev in
-                        HStack {
+                let sortedUnassigned = manager.unassignedDevices.sorted { $0.rssi > $1.rssi }
+                let closestId = sortedUnassigned.first?.id
+                let unlinkedRooms = manager.discoveredDevices.filter { $0.peripheral == nil }
+                let linkedRooms = manager.discoveredDevices.filter { $0.peripheral != nil }
+                
+                Section {
+                    ForEach(sortedUnassigned) { dev in
+                        let isClosest = (dev.id == closestId)
+                        let proxColor = proximityColor(for: dev.rssi)
+                        HStack(spacing: 10) {
+                            Image(systemName: signalIconName(for: dev.rssi))
+                                .foregroundColor(proxColor)
+                                .font(.body.bold())
+                                .frame(width: 24)
+                            
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(dev.name)
-                                    .font(.subheadline.bold())
-                                Text("Signal: \(dev.rssi) dBm • Noch keinem Raum zugeordnet")
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
+                                HStack(spacing: 6) {
+                                    Text(dev.name)
+                                        .font(.subheadline.bold())
+                                    
+                                    if isClosest {
+                                        Text("★ Am nächsten")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(proxColor.opacity(0.16))
+                                            .foregroundColor(proxColor)
+                                            .cornerRadius(5)
+                                    }
+                                }
+                                
+                                Text("\(proximityDescription(for: dev.rssi)) • \(dev.rssi) dBm")
+                                    .font(.caption2.weight(isClosest ? .medium : .regular))
+                                    .foregroundColor(isClosest ? .primary : .secondary)
                             }
                             
                             Spacer()
                             
                             Menu {
-                                Section("Einem vorhandenen Raum zuweisen") {
-                                    ForEach(Array(manager.discoveredDevices.enumerated()), id: \.element.id) { idx, room in
-                                        Button("Mit '\(room.displayName)' verknüpfen") {
-                                            if !store.isProUnlocked && idx >= StoreManager.freeDeviceLimit {
-                                                showProUpgradeSheet = true
-                                            } else {
-                                                manager.assignPeripheral(unassigned: dev, toRoom: room)
-                                                showingDetail = true
+                                if !unlinkedRooms.isEmpty {
+                                    Section("Noch nicht verknüpfte Räume") {
+                                        ForEach(unlinkedRooms) { room in
+                                            Button("Mit '\(room.displayName)' verknüpfen") {
+                                                let idx = manager.discoveredDevices.firstIndex(where: { $0.id == room.id }) ?? 0
+                                                if !store.isProUnlocked && idx >= StoreManager.freeDeviceLimit {
+                                                    showProUpgradeSheet = true
+                                                } else {
+                                                    manager.assignPeripheral(unassigned: dev, toRoom: room)
+                                                    showingDetail = true
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                
+                                if !linkedRooms.isEmpty {
+                                    Section(unlinkedRooms.isEmpty ? "Einem vorhandenen Raum zuweisen" : "Bereits verknüpfte Räume") {
+                                        ForEach(linkedRooms) { room in
+                                            Button("Mit '\(room.displayName)' verknüpfen") {
+                                                let idx = manager.discoveredDevices.firstIndex(where: { $0.id == room.id }) ?? 0
+                                                if !store.isProUnlocked && idx >= StoreManager.freeDeviceLimit {
+                                                    showProUpgradeSheet = true
+                                                } else {
+                                                    manager.assignPeripheral(unassigned: dev, toRoom: room)
+                                                    showingDetail = true
+                                                }
                                             }
                                         }
                                     }
@@ -637,13 +721,32 @@ public struct ContentView: View {
                                 .font(.caption.bold())
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(Color.orange.opacity(0.15))
-                                .foregroundColor(.orange)
+                                .background(isClosest ? Color.orange : Color.orange.opacity(0.15))
+                                .foregroundColor(isClosest ? .white : .orange)
                                 .cornerRadius(8)
                             }
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                     }
+                } header: {
+                    HStack {
+                        Text("Nicht zugeordnete Geräte (\(manager.unassignedDevices.count))")
+                        Spacer()
+                        Button(action: {
+                            manager.startScan()
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.clockwise")
+                                Text("Neu messen")
+                            }
+                            .font(.caption.bold())
+                            .foregroundColor(.orange)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                } footer: {
+                    Text("Tipp: Halte dein iPad oder iPhone ca. 30–50 cm vor den gewünschten Heizkörper und tippe auf „Neu messen“. Das nächste Thermostat steht mit „★ Am nächsten“ immer ganz oben.")
+                        .font(.caption2)
                 }
             }
             
@@ -920,7 +1023,26 @@ public struct ContentView: View {
         settingsManager.triggerHapticFeedback()
     }
     
-    // MARK: - Helpers für Betriebsmodus
+    // MARK: - Helpers für Signalstärke & Betriebsmodus
+    
+    private func proximityDescription(for rssi: Int) -> String {
+        if rssi >= -60 { return "Direkt vor dir (< 1 m)" }
+        if rssi >= -72 { return "Ganz nah (~1–2 m)" }
+        if rssi >= -84 { return "Mittlere Entfernung (~3–6 m)" }
+        return "Weiter entfernt (anderer Raum)"
+    }
+    
+    private func proximityColor(for rssi: Int) -> Color {
+        if rssi >= -68 { return .green }
+        if rssi >= -82 { return .blue }
+        return .secondary
+    }
+    
+    private func signalIconName(for rssi: Int) -> String {
+        if rssi >= -60 { return "wifi" }
+        if rssi >= -75 { return "wifi" }
+        return "wifi.exclamationmark"
+    }
     
     private func modeBackgroundColor(for mode: String) -> Color {
         switch mode {
