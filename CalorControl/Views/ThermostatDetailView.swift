@@ -336,63 +336,80 @@ public struct ThermostatDetailView: View {
     private var connectionHeader: some View {
         let isThisConnected = manager.isConnected && manager.connectedPeripheral?.identifier == manager.thermostat?.id
         let isThisConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == manager.thermostat?.id
-        return HStack(spacing: 8) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(isThisConnected ? Color.green : (isThisConnecting ? Color.orange : Color(.systemGray3)))
-                    .frame(width: 8, height: 8)
-                Text(isThisConnected ? "Online" : (isThisConnecting ? "Verbinde..." : "Offline"))
-                    .font(.caption.bold())
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3.5)
-            .background(isThisConnected ? Color.green.opacity(0.14) : (isThisConnecting ? Color.orange.opacity(0.14) : Color(.tertiarySystemFill)))
-            .foregroundColor(isThisConnected ? .green : (isThisConnecting ? .orange : .secondary))
-            .cornerRadius(8)
-            
-            Text(manager.statusMessage)
-                .font(.footnote)
-                .foregroundColor(.secondary)
-                .lineLimit(1)
-            
-            Spacer()
-            
-            VStack(alignment: .trailing, spacing: 2) {
-                if isThisConnected {
-                    Button(action: {
-                        manager.syncClockAndQueryStatus()
-                    }) {
-                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.blue.opacity(0.12))
-                            .cornerRadius(8)
-                    }
-                } else {
-                    Button(action: {
-                        if let t = manager.thermostat, let dev = manager.discoveredDevices.first(where: { $0.id == t.id }) {
-                            manager.selectAndConnect(to: dev)
-                        }
-                    }) {
-                        Label("Verbinden", systemImage: "antenna.radiowaves.left.and.right")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.orange.opacity(0.15))
-                            .foregroundColor(.orange)
-                            .cornerRadius(8)
-                    }
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(isThisConnected ? Color.green : (isThisConnecting ? Color.orange : Color(.systemGray3)))
+                        .frame(width: 8, height: 8)
+                    Text(isThisConnected ? "Online" : (isThisConnecting ? "Verbinde..." : "Offline"))
+                        .font(.caption.bold())
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(isThisConnected ? Color.green.opacity(0.14) : (isThisConnecting ? Color.orange.opacity(0.14) : Color(.tertiarySystemFill)))
+                .foregroundColor(isThisConnected ? .green : (isThisConnecting ? .orange : .secondary))
+                .cornerRadius(8)
                 
-                if let syncDate = manager.thermostat?.lastSyncedDate {
-                    Text(formatSyncDate(syncDate))
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.secondary)
+                Text(manager.statusMessage)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                
+                Spacer()
+                
+                VStack(alignment: .trailing, spacing: 2) {
+                    if isThisConnected {
+                        Button(action: {
+                            manager.syncClockAndQueryStatus()
+                        }) {
+                            Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.blue.opacity(0.12))
+                                .cornerRadius(8)
+                        }
+                    } else {
+                        Button(action: {
+                            if let t = manager.thermostat, let dev = manager.discoveredDevices.first(where: { $0.id == t.id }) {
+                                manager.selectAndConnect(to: dev)
+                            }
+                        }) {
+                            Label("Verbinden", systemImage: "antenna.radiowaves.left.and.right")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.orange.opacity(0.15))
+                                .foregroundColor(.orange)
+                                .cornerRadius(8)
+                        }
+                    }
+                    
+                    if let syncDate = manager.thermostat?.lastSyncedDate {
+                        Text(formatSyncDate(syncDate))
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundColor(.secondary)
+                    }
                 }
+            }
+            .padding(.horizontal, 4)
+            
+            if isThisConnected && manager.showNoStatusWarning {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundColor(.orange)
+                        .font(.subheadline)
+                    Text("Keine Status-Rückmeldung vom Thermostat. Halte ggf. das Stellrad am Thermostat 3 Sek. gedrückt bis **PAIR** erscheint und verbinde dich neu.")
+                        .font(.caption)
+                        .foregroundColor(.primary)
+                    Spacer()
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.14))
+                .cornerRadius(10)
             }
         }
-        .padding(.horizontal, 4)
     }
     
     private var temperatureControl: some View {
@@ -1027,6 +1044,20 @@ public struct ThermostatDetailView: View {
     
     private var scheduleActionsSection: some View {
         VStack(spacing: 12) {
+            if !manager.isConnected {
+                HStack(spacing: 8) {
+                    Image(systemName: "antenna.radiowaves.left.and.right.slash")
+                        .foregroundColor(.orange)
+                    Text("Thermostat nicht verbunden – bitte zuerst verbinden, um das Wochenprogramm zu übertragen.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(10)
+            }
+            
             Button(action: {
                 manager.sendSchedule(dayIndex: selectedDay, slots: editingSlots)
             }) {
@@ -1037,10 +1068,11 @@ public struct ThermostatDetailView: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(Color.orange)
+                .background(manager.isConnected ? Color.orange : Color(.systemGray3))
                 .foregroundColor(.white)
                 .cornerRadius(14)
             }
+            .disabled(!manager.isConnected)
             
             HStack(spacing: 12) {
                 Button(action: copyToWeekdays) {
@@ -1051,6 +1083,7 @@ public struct ThermostatDetailView: View {
                         .background(Color(.secondarySystemBackground))
                         .cornerRadius(10)
                 }
+                .disabled(!manager.isConnected)
                 
                 Button(action: copyToAllDays) {
                     Text("Auf alle Tage kopieren")
@@ -1060,7 +1093,9 @@ public struct ThermostatDetailView: View {
                         .background(Color(.secondarySystemBackground))
                         .cornerRadius(10)
                 }
+                .disabled(!manager.isConnected)
             }
+            .opacity(manager.isConnected ? 1.0 : 0.5)
         }
         .padding(.top, 8)
     }

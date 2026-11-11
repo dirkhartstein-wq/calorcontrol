@@ -147,6 +147,8 @@ public class ThermostatManager: NSObject, ObservableObject {
     @Published public var thermostat: Thermostat? = nil
     @Published public var lastLoadedScheduleDay: Int? = nil
     @Published public var isFetchingSchedule: Bool = false
+    @Published public var hasReceivedStatusInSession: Bool = false
+    @Published public var showNoStatusWarning: Bool = false
     
     private var centralManager: CBCentralManager!
     private var commandCharacteristic: CBCharacteristic? = nil
@@ -154,6 +156,8 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var scheduleCheckTimer: Timer?
     private var connectionWatchdogTimer: Timer?
     private var scanTimeoutTimer: Timer?
+    private var schedulePostSyncWorkItem: DispatchWorkItem?
+    private var statusResponseCheckWorkItem: DispatchWorkItem?
     private var seenInCurrentScan: Set<UUID> = []
     private var totalBLEPacketsInScan: Set<UUID> = []
     private var backgroundObserver: NSObjectProtocol?
@@ -930,6 +934,10 @@ public class ThermostatManager: NSObject, ObservableObject {
         if let current = connectedPeripheral, current.identifier != peripheral.identifier {
             centralManager.cancelPeripheralConnection(current)
         }
+        statusResponseCheckWorkItem?.cancel()
+        schedulePostSyncWorkItem?.cancel()
+        hasReceivedStatusInSession = false
+        showNoStatusWarning = false
         commandCharacteristic = nil
         isConnecting = true
         isConnected = false
@@ -1004,6 +1012,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     public func disconnect() {
         connectionWatchdogTimer?.invalidate()
         connectionWatchdogTimer = nil
+        statusResponseCheckWorkItem?.cancel()
+        schedulePostSyncWorkItem?.cancel()
+        hasReceivedStatusInSession = false
+        showNoStatusWarning = false
         stopPeriodicStatusPolling()
         if let peripheral = connectedPeripheral {
             statusMessage = "Trenne Verbindung..."
@@ -1226,7 +1238,26 @@ public class ThermostatManager: NSObject, ObservableObject {
     }
     
     /// Tages-Heizprogramm (Wochenprofil) per 0x10 an das Thermostat übertragen
-    public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) {
+    @discardableResult
+    public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) -> Bool {
+        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
+        
+        if var current = thermostat {
+            if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == dayIndex }) {
+                current.weeklySchedule[idx].slots = slots
+            } else {
+                current.weeklySchedule.append(DaySchedule(dayIndex: dayIndex, slots: slots))
+            }
+            thermostat = current
+            saveCurrentState()
+        }
+        
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden – \(dayName) nicht an Thermostat gesendet"
+            AppLogger.shared.log("WARN", "Wochenplan für \(dayName) nicht übertragen: Keine aktive Bluetooth-Verbindung")
+            return false
+        }
+        
         // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
         let eq3DayIndex = UInt8((dayIndex + 2) % 7)
         var payload: [UInt8] = [0x10, eq3DayIndex]
@@ -1243,26 +1274,20 @@ public class ThermostatManager: NSObject, ObservableObject {
             payload.append(144)
         }
         
-        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
         statusMessage = "Übertrage Programm für \(dayName)..."
         AppLogger.shared.log("CMD", "Sende Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)): \(payload.count) Bytes")
         sendBytes(payload)
         
-        if var current = thermostat {
-            if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == dayIndex }) {
-                current.weeklySchedule[idx].slots = slots
-            } else {
-                current.weeklySchedule.append(DaySchedule(dayIndex: dayIndex, slots: slots))
-            }
-            thermostat = current
-            saveCurrentState()
+        // Entprellte (debounced) Status-Abfrage am Ende einer Mehrtages-Übertragung,
+        // damit das Thermostat bei mehreren Tagen nicht mit 0x03-Paketen überflutet wird.
+        schedulePostSyncWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.isConnected else { return }
+            self.syncClockAndQueryStatus()
         }
-        
-        // Nach dem Senden Zeit & Status abfragen, damit das Thermostat das neue Profil
-        // für die aktuelle Uhrzeit sofort auswertet und die neue Solltemperatur zurückliefert
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.syncClockAndQueryStatus()
-        }
+        schedulePostSyncWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        return true
     }
     
     /// Synchronisiert Datum und Uhrzeit mit dem iPhone und fordert Status an
@@ -1576,18 +1601,38 @@ extension ThermostatManager: CBPeripheralDelegate {
                 let todayUIIndex = (weekday + 5) % 7
                 self.querySchedule(dayIndex: todayUIIndex)
             }
+            
+            statusResponseCheckWorkItem?.cancel()
+            let checkWork = DispatchWorkItem { [weak self] in
+                guard let self = self, self.isConnected, !self.hasReceivedStatusInSession else { return }
+                self.showNoStatusWarning = true
+                self.statusMessage = "Keine Rückmeldung – ggf. Stellrad 3 Sek. auf PAIR drücken"
+                AppLogger.shared.log("WARN", "Verbunden, aber nach 4,5s noch keine Status-Antwort vom Thermostat erhalten – evtl. Pairing/PIN erneuern (PAIR)")
+            }
+            statusResponseCheckWorkItem = checkWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: checkWork)
         }
     }
     
     public func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         if let error = error {
-            // Hinweis: Die eQ-3 Firmware besitzt auf D0E8434D keinen Standard-0x2902-CCCD-Descriptor,
-            // liefert nach setNotifyValue(true) aber dennoch alle Notifications zuverlässig an iOS aus.
-            // Daher diesen harmlosen Descriptor-Hinweis von D0E8434D stumm ignorieren.
-            if characteristic.uuid == Self.notifyCharUUID {
+            let nsErr = error as NSError
+            // Nur den bekannten harmlosen CCCD-Hinweis (0x2902 fehlt bei eQ-3) ignorieren –
+            // echte Security-, Pairing- oder Verbindungsfehler jedoch sichtbar loggen!
+            let isHarmlessCCCD = characteristic.uuid == Self.notifyCharUUID &&
+                nsErr.domain == CBATTErrorDomain &&
+                (nsErr.code == CBATTError.attributeNotFound.rawValue || nsErr.code == CBATTError.requestNotSupported.rawValue)
+            if isHarmlessCCCD {
                 return
             }
-            AppLogger.shared.log("ERROR", "Notify-Fehler für \(characteristic.uuid.uuidString): \(error.localizedDescription)")
+            AppLogger.shared.log("ERROR", "Notify-Fehler für \(characteristic.uuid.uuidString): \(error.localizedDescription) (Code \(nsErr.code))")
+            let lower = error.localizedDescription.lowercased()
+            if lower.contains("encrypt") || lower.contains("auth") || lower.contains("pair") || (nsErr.domain == CBATTErrorDomain && (nsErr.code == 5 || nsErr.code == 15)) {
+                DispatchQueue.main.async { [weak self] in
+                    self?.showNoStatusWarning = true
+                    self?.statusMessage = "Pairing nötig – bitte Stellrad 3 Sek. auf PAIR drücken"
+                }
+            }
         } else {
             AppLogger.shared.log("BLE", "Notify aktiv (\(characteristic.isNotifying)) für \(characteristic.uuid.uuidString)")
         }
@@ -1595,6 +1640,13 @@ extension ThermostatManager: CBPeripheralDelegate {
     
     public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard let data = characteristic.value, !data.isEmpty else { return }
+        statusResponseCheckWorkItem?.cancel()
+        if !hasReceivedStatusInSession || showNoStatusWarning {
+            DispatchQueue.main.async { [weak self] in
+                self?.hasReceivedStatusInSession = true
+                self?.showNoStatusWarning = false
+            }
+        }
         let bytes = [UInt8](data)
         let hex = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
         

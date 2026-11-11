@@ -116,10 +116,21 @@ public struct ScheduleTemplateView: View {
     
     private func copyToDays(indices: [Int], label: String) {
         AppSettingsManager.shared.triggerHapticFeedback()
-        for day in indices {
-            manager.sendSchedule(dayIndex: day, slots: currentSlots)
+        let wasConnected = manager.isConnected
+        for (offset, day) in indices.enumerated() {
+            if offset == 0 || !wasConnected {
+                manager.sendSchedule(dayIndex: day, slots: currentSlots)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
+                    manager.sendSchedule(dayIndex: day, slots: currentSlots)
+                }
+            }
         }
-        successMessage = "Das aktuelle Tagesprogramm wurde erfolgreich auf \(label) übertragen."
+        if wasConnected {
+            successMessage = "Das aktuelle Tagesprogramm wird jetzt auf \(label) an das Thermostat übertragen."
+        } else {
+            successMessage = "Thermostat aktuell nicht verbunden: Das Tagesprogramm wurde in der App für \(label) vorgemerkt, aber noch nicht per Bluetooth übertragen."
+        }
         showSuccessAlert = true
     }
     
@@ -174,15 +185,26 @@ public struct ScheduleTemplateView: View {
     
     private func applyProfile(slots: [ScheduleSlot], allWeek: Bool) {
         AppSettingsManager.shared.triggerHapticFeedback()
+        let wasConnected = manager.isConnected
         if allWeek {
-            for day in 0..<7 {
-                manager.sendSchedule(dayIndex: day, slots: slots)
+            for (offset, day) in (0..<7).enumerated() {
+                if offset == 0 || !wasConnected {
+                    manager.sendSchedule(dayIndex: day, slots: slots)
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
+                        manager.sendSchedule(dayIndex: day, slots: slots)
+                    }
+                }
             }
-            successMessage = "Profil wurde erfolgreich auf die gesamte Woche (Mo–So) übertragen."
+            successMessage = wasConnected
+                ? "Profil wird jetzt für die gesamte Woche (Mo–So) an das Thermostat übertragen."
+                : "Thermostat aktuell nicht verbunden: Profil wurde für Mo–So in der App vorgemerkt, aber noch nicht per Bluetooth übertragen."
         } else {
-            manager.sendSchedule(dayIndex: currentDayIndex, slots: slots)
+            let sent = manager.sendSchedule(dayIndex: currentDayIndex, slots: slots)
             let dayName = DaySchedule.dayNames[min(max(0, currentDayIndex), 6)]
-            successMessage = "Profil wurde erfolgreich für \(dayName) übernommen."
+            successMessage = sent
+                ? "Profil wurde erfolgreich für \(dayName) an das Thermostat übertragen."
+                : "Thermostat aktuell nicht verbunden: Profil wurde für \(dayName) in der App vorgemerkt, aber noch nicht per Bluetooth übertragen."
         }
         showSuccessAlert = true
     }
