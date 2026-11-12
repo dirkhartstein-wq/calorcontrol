@@ -336,19 +336,24 @@ public struct ThermostatDetailView: View {
     private var connectionHeader: some View {
         let isThisConnected = manager.isConnected && manager.connectedPeripheral?.identifier == manager.thermostat?.id
         let isThisConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == manager.thermostat?.id
+        let discDevice = manager.discoveredDevices.first(where: { $0.id == manager.thermostat?.id })
+        let isWeak = discDevice?.isWeakSignal == true
+        let isReachable = discDevice?.isRecentlySeen == true
+        let badgeColor: Color = isThisConnected ? .green : ((isThisConnecting || isWeak) ? .orange : (isReachable ? .blue : Color(.systemGray3)))
+        let badgeText: String = isThisConnected ? "Online" : (isThisConnecting ? "Verbinde..." : (isWeak ? "Schwaches Signal" : (isReachable ? "Erreichbar" : "Offline")))
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(isThisConnected ? Color.green : (isThisConnecting ? Color.orange : Color(.systemGray3)))
+                        .fill(badgeColor)
                         .frame(width: 8, height: 8)
-                    Text(isThisConnected ? "Online" : (isThisConnecting ? "Verbinde..." : "Offline"))
+                    Text(LocalizedStringKey(badgeText))
                         .font(.caption.bold())
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3.5)
-                .background(isThisConnected ? Color.green.opacity(0.14) : (isThisConnecting ? Color.orange.opacity(0.14) : Color(.tertiarySystemFill)))
-                .foregroundColor(isThisConnected ? .green : (isThisConnecting ? .orange : .secondary))
+                .background(isThisConnected ? Color.green.opacity(0.14) : ((isThisConnecting || isWeak) ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill))))
+                .foregroundColor(isThisConnected ? .green : ((isThisConnecting || isWeak) ? .orange : (isReachable ? .blue : .secondary)))
                 .cornerRadius(8)
                 
                 Text(manager.statusMessage)
@@ -394,6 +399,21 @@ public struct ThermostatDetailView: View {
                 }
             }
             .padding(.horizontal, 4)
+            
+            if !isThisConnected && isWeak, let rssi = discDevice?.rssi {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .foregroundColor(.orange)
+                        .font(.subheadline)
+                    Text("Schwaches Bluetooth-Signal (\(rssi) dBm). Bitte gehe für eine zuverlässige Verbindung etwas näher an den Heizkörper.")
+                        .font(.caption)
+                        .foregroundColor(.primary)
+                    Spacer()
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.14))
+                .cornerRadius(10)
+            }
             
             if isThisConnected && manager.showNoStatusWarning {
                 HStack(alignment: .top, spacing: 8) {

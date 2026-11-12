@@ -41,11 +41,22 @@ public struct ThermostatCardView: View {
                 // Obere Leiste: Raum & Status-Indikator
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        if let room = device.roomName, !room.isEmpty {
-                            Text(room.uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(.secondary)
-                                .tracking(0.8)
+                        HStack(spacing: 6) {
+                            if let room = device.roomName, !room.isEmpty {
+                                Text(room.uppercased())
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.secondary)
+                                    .tracking(0.8)
+                            }
+                            if manager.closestReachableDeviceId == device.id {
+                                Text("★ Am nächsten")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color.green.opacity(0.16))
+                                    .foregroundColor(.green)
+                                    .cornerRadius(4)
+                            }
                         }
                         
                         Text(device.displayName)
@@ -63,19 +74,20 @@ public struct ThermostatCardView: View {
                             .padding(.trailing, 4)
                     } else {
                         // Verbindungs- & Signal-Pille
-                        let pillColor: Color = isConnected ? .green : (isConnecting ? .orange : (device.isRecentlySeen ? .blue : Color(.systemGray3)))
-                        let pillText: String = isConnected ? "Online" : (isConnecting ? "Verbinde..." : (device.isRecentlySeen ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal")))
+                        let isWeak = device.isWeakSignal
+                        let pillColor: Color = isConnected ? .green : (isConnecting ? .orange : (isWeak ? .orange : (device.isRecentlySeen ? .blue : Color(.systemGray3))))
+                        let pillText: String = isConnected ? "Online" : (isConnecting ? "Verbinde..." : (isWeak ? "Schwaches Signal" : (device.isRecentlySeen ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal"))))
                         HStack(spacing: 5) {
                             Circle()
                                 .fill(pillColor)
                                 .frame(width: 7, height: 7)
-                            Text(pillText)
+                            Text(LocalizedStringKey(pillText))
                                 .font(.caption2.weight(.medium))
-                                .foregroundColor(isConnected ? .green : (isConnecting ? .orange : (device.isRecentlySeen ? .blue : .secondary)))
+                                .foregroundColor(isConnected ? .green : (isConnecting || isWeak ? .orange : (device.isRecentlySeen ? .blue : .secondary)))
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(isConnected ? Color.green.opacity(0.14) : (device.isRecentlySeen ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
+                        .background(isConnected ? Color.green.opacity(0.14) : ((isConnecting || isWeak) ? Color.orange.opacity(0.14) : (device.isRecentlySeen ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill))))
                         .cornerRadius(8)
                     }
                 }

@@ -100,6 +100,11 @@ public struct DiscoveredDevice: Identifiable, Equatable {
         Date().timeIntervalSince(lastSeen) < 45
     }
     
+    /// Gibt an, ob zwar ein Signal empfangen wurde, dieses aber sehr schwach ist (<= -88 dBm)
+    public var isWeakSignal: Bool {
+        isRecentlySeen && rssi <= -88
+    }
+    
     public static func == (lhs: DiscoveredDevice, rhs: DiscoveredDevice) -> Bool {
         lhs.id == rhs.id &&
         lhs.rssi == rhs.rssi &&
@@ -162,6 +167,15 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var totalBLEPacketsInScan: Set<UUID> = []
     private var backgroundObserver: NSObjectProtocol?
     private var foregroundObserver: NSObjectProtocol?
+    
+    /// ID des aktuell am nächsten empfangenen bekannten Thermostats (mindestens normales Signal > -86 dBm)
+    public var closestReachableDeviceId: UUID? {
+        let reachable = discoveredDevices.filter { $0.isRecentlySeen && $0.rssi > -86 }
+        guard !reachable.isEmpty else { return nil }
+        let strongest = reachable.max(by: { $0.rssi < $1.rssi })
+        guard discoveredDevices.count > 1 || (strongest?.rssi ?? -100) >= -75 else { return nil }
+        return strongest?.id
+    }
     
     public override init() {
         super.init()
@@ -1020,11 +1034,17 @@ public class ThermostatManager: NSObject, ObservableObject {
                     self.centralManager.cancelPeripheralConnection(pending)
                     self.connectedPeripheral = nil
                 }
-                let lastSeenDate = self.discoveredDevices.first(where: { $0.id == targetId })?.lastSeen ?? Date.distantPast
+                let dev = self.discoveredDevices.first(where: { $0.id == targetId })
+                let lastSeenDate = dev?.lastSeen ?? Date.distantPast
                 let wasSeenRecently = Date().timeIntervalSince(lastSeenDate) < 30.0
                 if wasSeenRecently {
-                    self.statusMessage = "\(displayName) antwortet nicht (ggf. PIN/Batterie prüfen)"
-                    AppLogger.shared.log("BLE", "Timeout für \(displayName): Signal war sichtbar, aber Verbindungsaufbau fehlgeschlagen")
+                    if let rssi = dev?.rssi, rssi <= -88 {
+                        self.statusMessage = "\(displayName): Schwaches Signal (\(rssi) dBm) – bitte näher herangehen"
+                        AppLogger.shared.log("BLE", "Timeout für \(displayName): Schwaches Signal (\(rssi) dBm), Verbindungsaufbau abgebrochen")
+                    } else {
+                        self.statusMessage = "\(displayName) antwortet nicht (ggf. PIN/Batterie prüfen)"
+                        AppLogger.shared.log("BLE", "Timeout für \(displayName): Signal war sichtbar, aber Verbindungsaufbau fehlgeschlagen")
+                    }
                 } else {
                     self.statusMessage = "\(displayName) nicht erreichbar (evtl. iPad/Eqiva-App aktiv?)"
                     AppLogger.shared.log("BLE", "Timeout für \(displayName): Kein Bluetooth-Signal empfangen (evtl. noch mit anderem Gerät verbunden oder Batterie prüfen)")

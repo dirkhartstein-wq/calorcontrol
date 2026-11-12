@@ -28,6 +28,7 @@
 		11000019 /* ThermostatCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000022 /* ThermostatCardView.swift */; };
 		11000020 /* ScheduleTemplateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000023 /* ScheduleTemplateView.swift */; };
 		11000021 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000024 /* AppSettingsView.swift */; };
+		11000022 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 22000025 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +56,7 @@
 		22000022 /* ThermostatCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermostatCardView.swift; sourceTree = "<group>"; };
 		22000023 /* ScheduleTemplateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleTemplateView.swift; sourceTree = "<group>"; };
 		22000024 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
+		22000025 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +91,7 @@
 				22000007 /* Info.plist */,
 				22000011 /* PrivacyInfo.xcprivacy */,
 				22000016 /* CalorControl.entitlements */,
+				22000025 /* Localizable.xcstrings */,
 			);
 			path = CalorControl;
 			sourceTree = "<group>";
@@ -203,6 +206,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				de,
+				en,
 				Base,
 			);
 			mainGroup = 44000001;
@@ -222,6 +226,7 @@
 			files = (
 				11000006 /* Assets.xcassets in Resources */,
 				11000009 /* PrivacyInfo.xcprivacy in Resources */,
+				11000022 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -389,7 +394,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -400,7 +405,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -416,7 +421,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -427,7 +432,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

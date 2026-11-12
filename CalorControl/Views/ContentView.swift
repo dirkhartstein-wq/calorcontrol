@@ -494,23 +494,34 @@ public struct ContentView: View {
                                         .foregroundColor(.orange)
                                         .cornerRadius(6)
                                     } else {
-                                        // Online / Erreichbar / Kein Signal Status pro Gerät
+                                        // Online / Erreichbar / Schwaches Signal / Kein Signal Status pro Gerät
                                         let isReachable = device.isRecentlySeen
-                                        let pillColor: Color = isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isReachable ? .blue : Color(.systemGray3)))
-                                        let pillText: String = isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : (isReachable ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal")))
-                                        let pillBg: Color = isDeviceConnected ? Color.green.opacity(0.14) : (isDeviceConnecting ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
+                                        let isWeak = device.isWeakSignal
+                                        let pillColor: Color = isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isWeak ? .orange : (isReachable ? .blue : Color(.systemGray3))))
+                                        let pillText: String = isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : (isWeak ? "Schwaches Signal" : (isReachable ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal"))))
+                                        let pillBg: Color = isDeviceConnected ? Color.green.opacity(0.14) : ((isDeviceConnecting || isWeak) ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
                                         HStack(spacing: 4) {
                                             Circle()
                                                 .fill(pillColor)
                                                 .frame(width: 7, height: 7)
-                                            Text(pillText)
+                                            Text(LocalizedStringKey(pillText))
                                                 .font(.caption2.weight(.semibold))
                                         }
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
                                         .background(pillBg)
-                                        .foregroundColor(isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isReachable ? .blue : .secondary)))
+                                        .foregroundColor(isDeviceConnected ? .green : ((isDeviceConnecting || isWeak) ? .orange : (isReachable ? .blue : .secondary)))
                                         .cornerRadius(6)
+                                        
+                                        if manager.closestReachableDeviceId == device.id {
+                                            Text("★ Am nächsten")
+                                                .font(.system(size: 9.5, weight: .bold))
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 2)
+                                                .background(Color.green.opacity(0.16))
+                                                .foregroundColor(.green)
+                                                .cornerRadius(5)
+                                        }
                                     }
                                     
                                     if device.isPairingCandidate {
