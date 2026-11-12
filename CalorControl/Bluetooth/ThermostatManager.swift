@@ -221,67 +221,33 @@ public class ThermostatManager: NSObject, ObservableObject {
         #endif
     }
     
-    /// Überwacht alle 15 Sekunden die Uhrzeit, damit bei einem Wechsel des Zeitfensters im Auto-Modus
-    /// (z.B. Programmende um 22:30 Uhr -> Rücksprung auf Basistemperatur) die Anzeige in der App sofort umspringt!
+    /// Überwacht im verbundenen Zustand regelmässig den Status am Thermostat.
+    /// Offline werden NIEMALS gespeicherte Werte überschrieben – es bleibt exakt der letzte Online-Stand erhalten!
     private func startScheduleTransitionObserver() {
         scheduleCheckTimer?.invalidate()
-        scheduleCheckTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] _ in
+        scheduleCheckTimer = Timer.scheduledTimer(withTimeInterval: 30.0, repeats: true) { [weak self] _ in
             self?.refreshAutoScheduleTemperatures()
         }
     }
     
     public func refreshAutoScheduleTemperatures() {
-        let savedStates = loadSavedStates()
-        var statesChanged = false
-        var updatedStates = savedStates
-        
-        // 1. Alle Geräte in discoveredDevices prüfen, die im Auto-Modus sind
-        for idx in discoveredDevices.indices {
-            let devId = discoveredDevices[idx].id
-            guard discoveredDevices[idx].isManual == false && discoveredDevices[idx].isBoost != true else { continue }
-            
-            if let data = savedStates[devId.uuidString],
-               var state = try? JSONDecoder().decode(Thermostat.self, from: data),
-               let expectedTemp = state.scheduledTemperature() {
-                if abs((discoveredDevices[idx].lastTemperature ?? 0) - expectedTemp) > 0.01 {
-                    discoveredDevices[idx].lastTemperature = expectedTemp
-                    state.targetTemperature = expectedTemp
-                    if let encoded = try? JSONEncoder().encode(state) {
-                        updatedStates[devId.uuidString] = encoded
-                        statesChanged = true
-                    }
-                }
-            }
+        // Wichtig: Nur wenn aktiv per Bluetooth mit dem Thermostat verbunden, echten Hardware-Status abfragen.
+        // Offline darf die zuletzt online empfangene Temperatur NIEMALS durch Standard-Zeitpläne überschrieben werden!
+        guard isConnected, let current = thermostat, connectedPeripheral?.identifier == current.id else {
+            return
         }
-        
-        // 2. Aktuell geöffnetes Thermostat prüfen
-        if var current = thermostat, !current.isManual && !current.isBoost && !current.isHoliday {
-            if let expectedTemp = current.scheduledTemperature(),
-               abs(current.targetTemperature - expectedTemp) > 0.01 {
-                current.targetTemperature = expectedTemp
-                thermostat = current
-                if let encoded = try? JSONEncoder().encode(current) {
-                    updatedStates[current.id.uuidString] = encoded
-                    statesChanged = true
-                }
-                // Wenn verbunden, auch vom Thermostat live den neuen Status (inkl. Ventil) abrufen
-                if isConnected && connectedPeripheral?.identifier == current.id {
-                    syncClockAndQueryStatus()
-                }
-            }
-        }
-        
-        if statesChanged {
-            saveSavedStates(updatedStates)
+        if !current.isManual && !current.isBoost && !current.isHoliday {
+            syncClockAndQueryStatus()
         }
     }
     
     /// Lädt sofort alle bekannten, gespeicherten Thermostate in die Liste,
-    /// sodass die Liste beim App-Start NIEMALS leer ist!
+    /// sodass die Liste beim App-Start NIEMALS leer ist und exakt den letzten Online-Zustand zeigt!
     public func loadPersistedDevicesIntoList() {
-        let savedStates = loadSavedStates()
+        var savedStates = loadSavedStates()
         let customNames = loadCustomNames()
         let customRooms = loadRoomNames()
+        var statesUpdated = false
         
         var loaded: [DiscoveredDevice] = []
         let allIds = Set(savedStates.keys).union(customNames.keys)
@@ -301,7 +267,14 @@ public class ThermostatManager: NSObject, ObservableObject {
             
             var state: Thermostat? = nil
             if let data = savedStates[idStr] {
-                state = try? JSONDecoder().decode(Thermostat.self, from: data)
+                if var decoded = try? JSONDecoder().decode(Thermostat.self, from: data) {
+                    decoded.propagateSyncedSchedulesToDefaultDays()
+                    state = decoded
+                    if let reencoded = try? JSONEncoder().encode(decoded) {
+                        savedStates[idStr] = reencoded
+                        statesUpdated = true
+                    }
+                }
             }
             
             let custom = customNames[idStr] ?? state?.customName
@@ -321,13 +294,17 @@ public class ThermostatManager: NSObject, ObservableObject {
                 rssi: state?.rssi ?? -75,
                 lastSeen: Date.distantPast,
                 isPairingCandidate: false,
-                lastTemperature: state?.currentEffectiveTemperature ?? state?.targetTemperature,
+                lastTemperature: state?.targetTemperature,
                 isManual: state?.isManual,
                 isBoost: state?.isBoost,
                 valvePosition: state?.valvePosition,
                 isLowBattery: state?.isLowBattery
             )
             loaded.append(dev)
+        }
+        
+        if statesUpdated {
+            saveSavedStates(savedStates)
         }
         
         self.discoveredDevices = loaded
@@ -1002,7 +979,6 @@ public class ThermostatManager: NSObject, ObservableObject {
         if var s = saved {
             s.customName = custom
             s.roomName = room ?? s.roomName
-            s.targetTemperature = s.currentEffectiveTemperature
             thermostat = s
         } else {
             thermostat = Thermostat(
@@ -1011,10 +987,9 @@ public class ThermostatManager: NSObject, ObservableObject {
                 customName: custom,
                 roomName: room
             )
+            saveCurrentState()
         }
         
-        // Sofort sichern, damit es permanent erhalten bleibt
-        saveCurrentState()
         startConnectionWatchdog(for: peripheral.identifier, displayName: displayName)
         
         // Verbindung aufbauen; falls noch nicht im Scan gesehen, Scan kurz weiterlaufen lassen
@@ -1114,6 +1089,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Setzt die Zieltemperatur (4.5°C bis 30.0°C in 0.5°C Schritten)
     public func setTemperature(_ temperature: Double) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden – letzte Online-Temperatur bleibt erhalten"
+            return
+        }
         let clamped = max(4.5, min(30.0, temperature))
         let tempVal = UInt8(round(clamped * 2.0))
         
@@ -1131,6 +1110,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Modus umschalten: Manuell (0x40 | Temp*2) oder Auto (0x00)
     public func setMode(manual: Bool) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let currentTemp = thermostat?.targetTemperature ?? 20.0
         let clamped = max(4.5, min(30.0, currentTemp))
         let tempVal = UInt8(round(clamped * 2.0))
@@ -1153,6 +1136,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Boost-Modus aktivieren (0x01) oder beenden (0x00)
     public func setBoost(active: Bool) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let payload: [UInt8] = [0x45, active ? 0x01 : 0x00]
         thermostat?.isBoost = active
         if active {
@@ -1174,6 +1161,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Komfort-Temperatur aktivieren (0x43)
     public func setComfort() {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         statusMessage = "Komfort-Temperatur..."
         sendBytes([0x43])
         schedulePostCommandQueries()
@@ -1181,6 +1172,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Eco-Temperatur aktivieren (0x44)
     public func setEco() {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         statusMessage = "Eco-Temperatur..."
         sendBytes([0x44])
         schedulePostCommandQueries()
@@ -1188,6 +1183,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Kindersicherung ein-/ausschalten
     public func setLock(locked: Bool) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let payload: [UInt8] = [0x80, locked ? 0x01 : 0x00]
         thermostat?.isLocked = locked
         saveCurrentState()
@@ -1198,6 +1197,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Temperatur-Offset (-3.5°C bis +3.5°C in 0.5°C Schritten) per 0x13 setzen
     public func setOffsetTemperature(_ offset: Double) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let clamped = min(3.5, max(-3.5, (round(offset * 2.0) / 2.0)))
         let offsetVal = UInt8(round((clamped + 3.5) * 2.0))
         thermostat?.offsetTemperature = clamped
@@ -1211,6 +1214,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Fenster-Auf-Erkennung konfigurieren per 0x14: Absenktemperatur (5-30°C) & Dauer (5-60 Min)
     public func setWindowOpenConfig(temperature: Double, durationMinutes: Int) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let clampedTemp = min(30.0, max(5.0, temperature))
         let clampedMinutes = min(60, max(5, (durationMinutes / 5) * 5))
         let tempVal = UInt8(round(clampedTemp * 2.0))
@@ -1228,6 +1235,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Komfort- und Eco-Temperaturen im internen Speicher des Thermostats ablegen (0x11)
     public func setComfortEcoConfig(comfort: Double, eco: Double) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
         let clampedComfort = min(30.0, max(5.0, comfort))
         let clampedEco = min(30.0, max(5.0, eco))
         let comfortVal = UInt8(round(clampedComfort * 2.0))
@@ -1249,12 +1260,13 @@ public class ThermostatManager: NSObject, ObservableObject {
         if let idx = discoveredDevices.firstIndex(where: { $0.id == deviceId }) {
             let current = discoveredDevices[idx].lastTemperature ?? 20.0
             let target = min(30.0, max(4.5, (round((current + delta) * 2.0) / 2.0)))
-            discoveredDevices[idx].lastTemperature = target
             
             // Wenn bereits verbunden, sofort Sollwert setzen
             if isConnected && connectedPeripheral?.identifier == deviceId && commandCharacteristic != nil {
                 setTemperature(target)
             } else {
+                // Nur verbinden und erst nach erfolgreichem Verbindungsaufbau Temperatur ändern
+                // (damit offline im Bus die letzte Online-Temperatur nicht überschrieben wird!)
                 selectAndConnect(to: discoveredDevices[idx])
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                     guard let self = self, self.connectedPeripheral?.identifier == deviceId else { return }
@@ -1287,20 +1299,22 @@ public class ThermostatManager: NSObject, ObservableObject {
     public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) -> Bool {
         let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
         
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden – \(dayName) nicht an Thermostat gesendet"
+            AppLogger.shared.log("WARN", "Wochenplan für \(dayName) nicht übertragen: Keine aktive Bluetooth-Verbindung")
+            return false
+        }
+        
         if var current = thermostat {
             if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == dayIndex }) {
                 current.weeklySchedule[idx].slots = slots
             } else {
                 current.weeklySchedule.append(DaySchedule(dayIndex: dayIndex, slots: slots))
             }
+            current.syncedScheduleDays.insert(dayIndex)
+            current.propagateSyncedSchedulesToDefaultDays()
             thermostat = current
             saveCurrentState()
-        }
-        
-        guard isConnected, commandCharacteristic != nil else {
-            statusMessage = "Nicht verbunden – \(dayName) nicht an Thermostat gesendet"
-            AppLogger.shared.log("WARN", "Wochenplan für \(dayName) nicht übertragen: Keine aktive Bluetooth-Verbindung")
-            return false
         }
         
         // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
@@ -1637,17 +1651,21 @@ extension ThermostatManager: CBPeripheralDelegate {
             }
         }
         
-        // Sobald commandCharacteristic gebunden ist, Erst-Status und Zeitplan abrufen
+        // Sobald commandCharacteristic gebunden ist, Erst-Status und alle 7 Wochentage abrufen
         if self.commandCharacteristic != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 self?.syncClockAndQueryStatus()
             }
             
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                guard let self = self, self.isConnected else { return }
-                let weekday = Calendar.current.component(.weekday, from: Date())
-                let todayUIIndex = (weekday + 5) % 7
-                self.querySchedule(dayIndex: todayUIIndex)
+            let weekday = Calendar.current.component(.weekday, from: Date())
+            let todayUIIndex = (weekday + 5) % 7
+            let orderedDays = [todayUIIndex] + (0..<7).filter { $0 != todayUIIndex }
+            for (stepIdx, dayIdx) in orderedDays.enumerated() {
+                let delay = 1.1 + Double(stepIdx) * 0.45
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self = self, self.isConnected, self.connectedPeripheral?.identifier == peripheral.identifier else { return }
+                    self.querySchedule(dayIndex: dayIdx)
+                }
             }
             
             statusResponseCheckWorkItem?.cancel()
@@ -1720,7 +1738,9 @@ extension ThermostatManager: CBPeripheralDelegate {
             
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                var current = self.thermostat ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
+                var current = (self.thermostat?.id == peripheral.identifier ? self.thermostat : nil)
+                    ?? self.loadSavedState(for: peripheral.identifier)
+                    ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
                 current.targetTemperature = targetTemp
                 current.valvePosition = effectiveValve
                 current.isManual = isManual
@@ -1734,6 +1754,9 @@ extension ThermostatManager: CBPeripheralDelegate {
                 current.lastSyncedDate = Date()
                 if let custom = self.customName(for: peripheral.identifier) {
                     current.customName = custom
+                }
+                if let room = self.roomName(for: peripheral.identifier) {
+                    current.roomName = room
                 }
                 self.thermostat = current
                 self.saveCurrentState()
@@ -1785,12 +1808,16 @@ extension ThermostatManager: CBPeripheralDelegate {
                 self.isFetchingSchedule = false
                 
                 if !parsedSlots.isEmpty {
-                    var current = self.thermostat ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
+                    var current = (self.thermostat?.id == peripheral.identifier ? self.thermostat : nil)
+                        ?? self.loadSavedState(for: peripheral.identifier)
+                        ?? Thermostat(id: peripheral.identifier, name: peripheral.name ?? "CC-RT-BLE")
                     if let slotIdx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == uiDayIndex }) {
                         current.weeklySchedule[slotIdx].slots = parsedSlots
                     } else {
                         current.weeklySchedule.append(DaySchedule(dayIndex: uiDayIndex, slots: parsedSlots))
                     }
+                    current.syncedScheduleDays.insert(uiDayIndex)
+                    current.propagateSyncedSchedulesToDefaultDays()
                     self.thermostat = current
                     self.lastLoadedScheduleDay = uiDayIndex
                     self.saveCurrentState()

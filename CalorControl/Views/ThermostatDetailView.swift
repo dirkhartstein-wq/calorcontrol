@@ -274,15 +274,17 @@ public struct ThermostatDetailView: View {
             }
         }
         .onReceive(manager.$lastLoadedScheduleDay) { day in
-            if let day = day, day == selectedDay {
-                if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == day }) {
-                    editingSlots = sched.slots
-                }
+            guard day != nil else { return }
+            if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
+                editingSlots = sched.slots
             }
         }
         .onReceive(manager.$thermostat) { t in
             if let t = t {
                 currentTemp = t.targetTemperature
+                if editingSlots.isEmpty, let sched = t.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
+                    editingSlots = sched.slots
+                }
             }
         }
     }

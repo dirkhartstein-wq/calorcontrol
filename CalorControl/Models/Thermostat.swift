@@ -66,6 +66,18 @@ public struct DaySchedule: Identifiable, Codable, Equatable {
     public static func defaultWeek() -> [DaySchedule] {
         (0..<7).map { defaultSchedule(for: $0) }
     }
+    
+    /// Prüft, ob die Zeitfenster eines Tages noch exakt der ungeladenen Standard-Vorlage entsprechen
+    public static func isFactoryDefault(_ slots: [ScheduleSlot], for dayIndex: Int) -> Bool {
+        let def = defaultSchedule(for: dayIndex).slots
+        guard slots.count == def.count else { return false }
+        for (a, b) in zip(slots, def) {
+            if a.endHour != b.endHour || a.endMinute != b.endMinute || abs(a.temperature - b.temperature) > 0.01 {
+                return false
+            }
+        }
+        return true
+    }
 }
 
 /// Modelliert den aktuellen Zustand eines eQ-3 / Eqiva CC-RT-BLE Thermostats
@@ -100,6 +112,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
     public var lastUpdated: Date?
     public var lastSyncedDate: Date?
     public var weeklySchedule: [DaySchedule]
+    public var syncedScheduleDays: Set<Int> = []
     
     /// Ermittelt Sommerzeit vs. Winterzeit anhand der Zeitzone des Thermostats
     public var isSummerTime: Bool {
@@ -143,14 +156,36 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         return daySchedule.slots.last?.temperature
     }
     
-    /// Gibt die aktuell gültige Solltemperatur zurück (berücksichtigt im Auto-Modus live das Wochenprogramm)
+    /// Gibt immer die zuletzt online vom Thermostat gemeldete (oder gesetzte) Solltemperatur zurück
     public var currentEffectiveTemperature: Double {
-        if !isManual && !isBoost && !isHoliday {
-            if let schedTemp = scheduledTemperature() {
-                return schedTemp
+        return targetTemperature
+    }
+    
+    /// Überträgt bereits vom Thermostat geladene Tagesprofile auf noch ungeladene Standard-Tage,
+    /// damit offline niemals die Werks-Standardwerte (17°/21°/17°) statt des letzten Online-Profils erscheinen.
+    public mutating func propagateSyncedSchedulesToDefaultDays() {
+        // Erkenne Tage, die bereits echte Daten vom Thermostat haben (nicht mehr Factory-Default)
+        for day in weeklySchedule {
+            if !DaySchedule.isFactoryDefault(day.slots, for: day.dayIndex) {
+                syncedScheduleDays.insert(day.dayIndex)
             }
         }
-        return targetTemperature
+        guard !syncedScheduleDays.isEmpty else { return }
+        
+        let syncedWeekdaySlots = weeklySchedule.first(where: { $0.dayIndex < 5 && syncedScheduleDays.contains($0.dayIndex) })?.slots
+        let syncedWeekendSlots = weeklySchedule.first(where: { $0.dayIndex >= 5 && syncedScheduleDays.contains($0.dayIndex) })?.slots
+        let anySyncedSlots = syncedWeekdaySlots ?? syncedWeekendSlots
+        
+        for idx in weeklySchedule.indices {
+            let d = weeklySchedule[idx].dayIndex
+            if !syncedScheduleDays.contains(d) && DaySchedule.isFactoryDefault(weeklySchedule[idx].slots, for: d) {
+                if d < 5, let slots = syncedWeekdaySlots ?? anySyncedSlots {
+                    weeklySchedule[idx].slots = slots
+                } else if d >= 5, let slots = syncedWeekendSlots ?? anySyncedSlots {
+                    weeklySchedule[idx].slots = slots
+                }
+            }
+        }
     }
     
     public init(
@@ -176,7 +211,8 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         firmwareVersion: String? = nil,
         lastUpdated: Date? = nil,
         lastSyncedDate: Date? = nil,
-        weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek()
+        weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek(),
+        syncedScheduleDays: Set<Int> = []
     ) {
         self.id = id
         self.name = name
@@ -201,6 +237,8 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         self.lastUpdated = lastUpdated
         self.lastSyncedDate = lastSyncedDate
         self.weeklySchedule = weeklySchedule
+        self.syncedScheduleDays = syncedScheduleDays
+        self.propagateSyncedSchedulesToDefaultDays()
     }
     
     public init(from decoder: Decoder) throws {
@@ -228,5 +266,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         lastUpdated = try container.decodeIfPresent(Date.self, forKey: .lastUpdated)
         lastSyncedDate = try container.decodeIfPresent(Date.self, forKey: .lastSyncedDate)
         weeklySchedule = try container.decodeIfPresent([DaySchedule].self, forKey: .weeklySchedule) ?? DaySchedule.defaultWeek()
+        syncedScheduleDays = try container.decodeIfPresent(Set<Int>.self, forKey: .syncedScheduleDays) ?? []
+        propagateSyncedSchedulesToDefaultDays()
     }
 }

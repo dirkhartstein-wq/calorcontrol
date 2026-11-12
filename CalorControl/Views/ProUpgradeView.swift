@@ -186,28 +186,28 @@ public struct ProUpgradeView: View {
                     .foregroundColor(.secondary)
                     .padding(.top, 4)
                     
-                    #if DEBUG
-                    Divider().padding(.horizontal)
-                    VStack(spacing: 6) {
-                        Text("Entwickler-Vorschau (nur im Debug-Modus sichtbar)")
-                            .font(.caption2.bold())
-                            .foregroundColor(.secondary)
-                        Button(action: {
-                            store.toggleDebugProStatus()
-                        }) {
-                            Label(
-                                store.isProUnlocked ? "Zum Testen auf 'Basis (1 Gerät gratis)' umschalten" : "Zum Testen auf 'Pro (Unbegrenzt)' umschalten",
-                                systemImage: "wrench.and.screwdriver"
-                            )
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Color(.tertiarySystemFill))
-                            .cornerRadius(8)
+                    if store.isDirectXcodeInstall {
+                        Divider().padding(.horizontal)
+                        VStack(spacing: 6) {
+                            Text("Entwickler-Vorschau (nur auf Xcode-Testgeräten sichtbar)")
+                                .font(.caption2.bold())
+                                .foregroundColor(.secondary)
+                            Button(action: {
+                                store.toggleDebugProStatus()
+                            }) {
+                                Label(
+                                    store.isProUnlocked ? "Zum Testen auf 'Basis (1 Gerät gratis)' umschalten" : "Zum Testen auf 'Pro (Unbegrenzt)' umschalten",
+                                    systemImage: "wrench.and.screwdriver"
+                                )
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Color(.tertiarySystemFill))
+                                .cornerRadius(8)
+                            }
                         }
+                        .padding(.bottom, 16)
                     }
-                    .padding(.bottom, 16)
-                    #endif
                 }
                 .padding(.bottom, 24)
             }

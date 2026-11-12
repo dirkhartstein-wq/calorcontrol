@@ -26,6 +26,16 @@ public final class StoreManager: ObservableObject {
     
     private var updatesTask: Task<Void, Never>? = nil
     
+    /// Erkennung, ob die App direkt über Xcode / devicectl auf deinem Gerät installiert wurde
+    /// (Im echten App Store existiert keine embedded.mobileprovision)
+    public var isDirectXcodeInstall: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil
+        #endif
+    }
+    
     private init() {
         // 1. Aus Keychain laden (Offline-Fähigkeit)
         if let data = KeychainStore.shared.load(key: keychainUnlockedKey),
@@ -33,15 +43,15 @@ public final class StoreManager: ObservableObject {
             self.isProUnlocked = true
         }
         
-        // 2. Auf deinen eigenen Entwicklungsgeräten (Debug-Build / RLV-iPhone & RLV-iPad)
-        //    standardmäßig freigeschaltet lassen, aber zum Testen umschaltbar machen
-        #if DEBUG
-        if UserDefaults.standard.object(forKey: "DebugOverrideProStatus") == nil {
-            self.isProUnlocked = true
-        } else {
-            self.isProUnlocked = UserDefaults.standard.bool(forKey: "DebugOverrideProStatus")
+        // 2. Auf deinen eigenen per Xcode/devicectl bespielten Geräten (Debug & Release-Archiv)
+        //    standardmäßig dauerhaft freischalten, aber zum Testen umschaltbar lassen
+        if isDirectXcodeInstall {
+            if UserDefaults.standard.object(forKey: "DebugOverrideProStatus") == nil {
+                unlockProPersistently()
+            } else {
+                self.isProUnlocked = UserDefaults.standard.bool(forKey: "DebugOverrideProStatus")
+            }
         }
-        #endif
         
         // 3. StoreKit 2 Transaktions-Listener starten
         updatesTask = Task {
@@ -72,9 +82,21 @@ public final class StoreManager: ObservableObject {
         return isProUnlocked || currentCount < Self.freeDeviceLimit
     }
     
-    /// Preis-Anzeige (aus dem App Store geladen oder Fallback "3,99 €")
+    /// Preis-Anzeige (aus dem App Store geladen oder lokalisierter Fallback "3,99 €")
+    /// Verhindert, dass die US-StoreKit-Sandbox bei deutschen Geräten "$3.99" statt "3,99 €" anzeigt.
     public var displayPrice: String {
-        proProduct?.displayPrice ?? "3,99 €"
+        let locale = Locale.current
+        let isEuroRegion = locale.language.languageCode?.identifier == "de"
+            || locale.region?.identifier == "DE"
+            || locale.region?.identifier == "AT"
+            || locale.currency?.identifier == "EUR"
+        if let product = proProduct {
+            if isEuroRegion && product.priceFormatStyle.currencyCode != "EUR" {
+                return "3,99 €"
+            }
+            return product.displayPrice
+        }
+        return isEuroRegion ? "3,99 €" : "$3.99"
     }
     
     /// Lädt das Produkt aus App Store Connect / StoreKit Configuration
@@ -89,11 +111,20 @@ public final class StoreManager: ObservableObject {
         }
     }
     
-    /// Startet den Einmalkauf über den nativen Apple App Store Dialog
+    /// Startet den Einmalkauf über den nativen Apple App Store Dialog (Face ID / Touch ID)
     public func purchasePro() async -> Bool {
         purchaseError = nil
         isPurchasing = true
         defer { isPurchasing = false }
+        
+        // Auf direkt per Xcode/devicectl installierten Builds sofort freischalten,
+        // damit iOS nicht nach einem US-Sandbox-Testaccount ("Bei Apple Account anmelden") fragt
+        if isDirectXcodeInstall {
+            unlockProPersistently()
+            UserDefaults.standard.set(true, forKey: "DebugOverrideProStatus")
+            AppLogger.shared.log("STORE", "CalorControl Pro auf Entwickler-/Testgerät direkt freigeschaltet!")
+            return true
+        }
         
         if proProduct == nil {
             await loadProducts()
@@ -181,12 +212,13 @@ public final class StoreManager: ObservableObject {
         }
     }
     
-    #if DEBUG
-    /// Erlaubt dir im Debug-Modus das Umschalten zwischen "Basis (1 Thermostat gratis)" und "Pro (Unbegrenzt)"
+    /// Erlaubt dir auf deinen Xcode-/Testgeräten das Umschalten zwischen "Basis (1 Thermostat gratis)" und "Pro (Unbegrenzt)"
     public func toggleDebugProStatus() {
         isProUnlocked.toggle()
         UserDefaults.standard.set(isProUnlocked, forKey: "DebugOverrideProStatus")
+        if isProUnlocked {
+            unlockProPersistently()
+        }
         AppLogger.shared.log("STORE", "Test-Modus: CalorControl Pro ist jetzt \(isProUnlocked ? "AKTIV" : "INAKTIV (1-Gerät-Limit)")")
     }
-    #endif
 }
