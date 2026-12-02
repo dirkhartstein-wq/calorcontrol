@@ -1480,6 +1480,66 @@
           }
         }
       }
+    },
+    "Zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "Ungespeicherte Änderungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsaved Changes"
+          }
+        }
+      }
+    },
+    "Jetzt speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Now"
+          }
+        }
+      }
+    },
+    "Verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "Du hast Änderungen im Wochenprogramm vorgenommen, die noch nicht auf dem Thermostat gespeichert wurden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have made changes to the weekly schedule that have not yet been saved to the thermostat."
+          }
+        }
+      }
+    },
+    "Du hast Änderungen an %lld Tagen im Wochenprogramm vorgenommen, die noch nicht auf dem Thermostat gespeichert wurden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have modified %lld days in the weekly schedule that have not yet been saved to the thermostat."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

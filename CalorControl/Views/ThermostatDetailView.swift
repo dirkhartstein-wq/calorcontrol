@@ -1,6 +1,11 @@
 import SwiftUI
 
 public struct ThermostatDetailView: View {
+    private enum PendingLeaveAction {
+        case switchToControlTab
+        case dismissView
+    }
+    
     @ObservedObject var manager: ThermostatManager
     @Environment(\.presentationMode) var presentationMode
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
@@ -12,6 +17,8 @@ public struct ThermostatDetailView: View {
     @State private var selectedDay: Int = 0 // 0 = Mo, 1 = Di, ... 6 = So
     @State private var editingSlots: [ScheduleSlot] = []
     @State private var draftSchedules: [Int: [ScheduleSlot]] = [:]
+    @State private var showUnsavedScheduleAlert: Bool = false
+    @State private var pendingLeaveAction: PendingLeaveAction? = nil
     @State private var showDeleteAlert: Bool = false
     @State private var showLogSheet: Bool = false
     @State private var showingAddSlotSheet: Bool = false
@@ -61,7 +68,17 @@ public struct ThermostatDetailView: View {
                 } else {
                     // Hochformat: Kompakte & saubere Ansicht mit Segmented Switcher
                     VStack(spacing: 0) {
-                        Picker("", selection: $selectedTab) {
+                        Picker("", selection: Binding(
+                            get: { selectedTab },
+                            set: { newTab in
+                                if selectedTab == 1 && newTab == 0 && !draftSchedules.isEmpty {
+                                    pendingLeaveAction = .switchToControlTab
+                                    showUnsavedScheduleAlert = true
+                                } else {
+                                    selectedTab = newTab
+                                }
+                            }
+                        )) {
                             Text("Steuerung").tag(0)
                             Text("Wochenprogramm").tag(1)
                         }
@@ -90,7 +107,22 @@ public struct ThermostatDetailView: View {
         }
         .navigationTitle(manager.thermostat?.displayName ?? "Thermostat")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(!draftSchedules.isEmpty)
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                if !draftSchedules.isEmpty {
+                    Button(action: {
+                        pendingLeaveAction = .dismissView
+                        showUnsavedScheduleAlert = true
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                                .font(.body.weight(.semibold))
+                            Text("Zurück")
+                        }
+                    }
+                }
+            }
             ToolbarItem(placement: .principal) {
                 Button(action: {
                     renameText = manager.thermostat?.displayName ?? ""
@@ -206,6 +238,32 @@ public struct ThermostatDetailView: View {
             }
         } message: {
             Text("Möchtest du '\(manager.thermostat?.displayName ?? "dieses Thermostat")' wirklich aus der App entfernen?")
+        }
+        .alert("Ungespeicherte Änderungen", isPresented: $showUnsavedScheduleAlert) {
+            if manager.isConnected && !manager.isSendingScheduleBatch {
+                Button("Jetzt speichern") {
+                    saveDraftSchedules()
+                    executePendingLeaveAction()
+                }
+            }
+            Button("Verwerfen", role: .destructive) {
+                draftSchedules.removeAll()
+                if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
+                    editingSlots = sched.slots
+                } else {
+                    editingSlots = DaySchedule.defaultSchedule(for: selectedDay).slots
+                }
+                executePendingLeaveAction()
+            }
+            Button("Abbrechen", role: .cancel) {
+                pendingLeaveAction = nil
+            }
+        } message: {
+            if draftSchedules.count > 1 {
+                Text("Du hast Änderungen an \(draftSchedules.count) Tagen im Wochenprogramm vorgenommen, die noch nicht auf dem Thermostat gespeichert wurden.")
+            } else {
+                Text("Du hast Änderungen im Wochenprogramm vorgenommen, die noch nicht auf dem Thermostat gespeichert wurden.")
+            }
         }
         .sheet(isPresented: $showingAddSlotSheet) {
             let startH = (editingSlots.count >= 2) ? editingSlots[editingSlots.count - 2].endHour : 8
@@ -1111,16 +1169,7 @@ public struct ThermostatDetailView: View {
             }
             
             Button(action: {
-                if draftSchedules.count > 1 {
-                    let batch = draftSchedules.keys.sorted().compactMap { key in
-                        draftSchedules[key].map { (key, $0) }
-                    }
-                    draftSchedules.removeAll()
-                    manager.sendSchedules(batch)
-                } else {
-                    draftSchedules.removeValue(forKey: selectedDay)
-                    manager.sendSchedules([(selectedDay, editingSlots)])
-                }
+                saveDraftSchedules()
             }) {
                 HStack(spacing: 8) {
                     if isBusy {
@@ -1267,6 +1316,31 @@ public struct ThermostatDetailView: View {
     private func copyToAllDays() {
         draftSchedules.removeAll()
         manager.sendSchedules((0...6).map { ($0, editingSlots) })
+    }
+    
+    private func saveDraftSchedules() {
+        if !draftSchedules.isEmpty {
+            let batch = draftSchedules.keys.sorted().compactMap { key in
+                draftSchedules[key].map { (key, $0) }
+            }
+            draftSchedules.removeAll()
+            manager.sendSchedules(batch)
+        } else {
+            manager.sendSchedules([(selectedDay, editingSlots)])
+        }
+    }
+    
+    private func executePendingLeaveAction() {
+        let action = pendingLeaveAction
+        pendingLeaveAction = nil
+        switch action {
+        case .switchToControlTab:
+            selectedTab = 0
+        case .dismissView:
+            presentationMode.wrappedValue.dismiss()
+        case .none:
+            break
+        }
     }
     
     // MARK: - Allgemeine Helpers
