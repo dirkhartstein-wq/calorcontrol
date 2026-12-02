@@ -152,6 +152,9 @@ public class ThermostatManager: NSObject, ObservableObject {
     @Published public var thermostat: Thermostat? = nil
     @Published public var lastLoadedScheduleDay: Int? = nil
     @Published public var isFetchingSchedule: Bool = false
+    @Published public var isSendingScheduleBatch: Bool = false
+    @Published public var scheduleBatchCompleted: Int = 0
+    @Published public var scheduleBatchTotal: Int = 0
     @Published public var hasReceivedStatusInSession: Bool = false
     @Published public var showNoStatusWarning: Bool = false
     
@@ -162,6 +165,11 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var connectionWatchdogTimer: Timer?
     private var scanTimeoutTimer: Timer?
     private var schedulePostSyncWorkItem: DispatchWorkItem?
+    private var scheduleAckTimeoutWorkItem: DispatchWorkItem?
+    private var scheduleNextStepWorkItem: DispatchWorkItem?
+    private var pendingScheduleQueue: [(dayIndex: Int, slots: [ScheduleSlot])] = []
+    private var awaitingScheduleAckEq3Day: UInt8? = nil
+    private var lastBatchDayName: String = ""
     private var statusResponseCheckWorkItem: DispatchWorkItem?
     private var seenInCurrentScan: Set<UUID> = []
     private var totalBLEPacketsInScan: Set<UUID> = []
@@ -1034,6 +1042,15 @@ public class ThermostatManager: NSObject, ObservableObject {
         connectionWatchdogTimer = nil
         statusResponseCheckWorkItem?.cancel()
         schedulePostSyncWorkItem?.cancel()
+        scheduleAckTimeoutWorkItem?.cancel()
+        scheduleAckTimeoutWorkItem = nil
+        scheduleNextStepWorkItem?.cancel()
+        scheduleNextStepWorkItem = nil
+        pendingScheduleQueue.removeAll()
+        awaitingScheduleAckEq3Day = nil
+        isSendingScheduleBatch = false
+        scheduleBatchCompleted = 0
+        scheduleBatchTotal = 0
         hasReceivedStatusInSession = false
         showNoStatusWarning = false
         stopPeriodicStatusPolling()
@@ -1285,7 +1302,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Fragt das Tages-Heizprogramm per 0x20 vom Thermostat ab
     public func querySchedule(dayIndex: Int) {
-        guard isConnected, commandCharacteristic != nil else { return }
+        guard isConnected, commandCharacteristic != nil, !isSendingScheduleBatch else { return }
         isFetchingSchedule = true
         // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
         let eq3DayIndex = UInt8((dayIndex + 2) % 7)
@@ -1294,28 +1311,101 @@ public class ThermostatManager: NSObject, ObservableObject {
         sendBytes([0x20, eq3DayIndex])
     }
     
-    /// Tages-Heizprogramm (Wochenprofil) per 0x10 an das Thermostat übertragen
+    /// Überträgt ein oder mehrere Tages-Heizprogramme sequenziell und ACK-gesteuert per 0x10 an das Thermostat
     @discardableResult
-    public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) -> Bool {
-        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
+    public func sendSchedules(_ schedules: [(dayIndex: Int, slots: [ScheduleSlot])]) -> Bool {
+        guard !schedules.isEmpty else { return false }
+        
+        // Deduplizieren unter Beibehaltung der Reihenfolge (letzter Eintrag pro Tag gewinnt)
+        var deduped: [(dayIndex: Int, slots: [ScheduleSlot])] = []
+        for entry in schedules {
+            if let existingIdx = deduped.firstIndex(where: { $0.dayIndex == entry.dayIndex }) {
+                deduped.remove(at: existingIdx)
+            }
+            deduped.append(entry)
+        }
         
         guard isConnected, commandCharacteristic != nil else {
-            statusMessage = "Nicht verbunden – \(dayName) nicht an Thermostat gesendet"
-            AppLogger.shared.log("WARN", "Wochenplan für \(dayName) nicht übertragen: Keine aktive Bluetooth-Verbindung")
+            let label = deduped.count == 1
+                ? DaySchedule.dayNames[min(max(0, deduped[0].dayIndex), 6)]
+                : "\(deduped.count) Tage"
+            statusMessage = "Nicht verbunden – \(label) nicht an Thermostat gesendet"
+            AppLogger.shared.log("WARN", "Wochenplan für \(label) nicht übertragen: Keine aktive Bluetooth-Verbindung")
             return false
         }
         
+        // Laufende Timer/Abfragen anhalten, damit 0x03/0x20 nicht mit den 0x10-Schreibbefehlen kollidieren
+        schedulePostSyncWorkItem?.cancel()
+        schedulePostSyncWorkItem = nil
+        scheduleAckTimeoutWorkItem?.cancel()
+        scheduleAckTimeoutWorkItem = nil
+        scheduleNextStepWorkItem?.cancel()
+        scheduleNextStepWorkItem = nil
+        stopPeriodicStatusPolling()
+        
         if var current = thermostat {
-            if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == dayIndex }) {
-                current.weeklySchedule[idx].slots = slots
-            } else {
-                current.weeklySchedule.append(DaySchedule(dayIndex: dayIndex, slots: slots))
+            for entry in deduped {
+                if let idx = current.weeklySchedule.firstIndex(where: { $0.dayIndex == entry.dayIndex }) {
+                    current.weeklySchedule[idx].slots = entry.slots
+                } else {
+                    current.weeklySchedule.append(DaySchedule(dayIndex: entry.dayIndex, slots: entry.slots))
+                }
+                current.syncedScheduleDays.insert(entry.dayIndex)
             }
-            current.syncedScheduleDays.insert(dayIndex)
             current.propagateSyncedSchedulesToDefaultDays()
             thermostat = current
             saveCurrentState()
         }
+        
+        pendingScheduleQueue = deduped
+        scheduleBatchTotal = deduped.count
+        scheduleBatchCompleted = 0
+        isSendingScheduleBatch = true
+        awaitingScheduleAckEq3Day = nil
+        
+        sendNextQueuedSchedule()
+        return true
+    }
+    
+    /// Tages-Heizprogramm (Wochenprofil) per 0x10 an das Thermostat übertragen
+    @discardableResult
+    public func sendSchedule(dayIndex: Int, slots: [ScheduleSlot]) -> Bool {
+        return sendSchedules([(dayIndex, slots)])
+    }
+    
+    private func sendNextQueuedSchedule() {
+        guard !pendingScheduleQueue.isEmpty, isConnected, commandCharacteristic != nil else {
+            scheduleAckTimeoutWorkItem?.cancel()
+            scheduleAckTimeoutWorkItem = nil
+            scheduleNextStepWorkItem?.cancel()
+            scheduleNextStepWorkItem = nil
+            pendingScheduleQueue.removeAll()
+            awaitingScheduleAckEq3Day = nil
+            isSendingScheduleBatch = false
+            
+            if isConnected {
+                statusMessage = scheduleBatchTotal > 1
+                    ? "✓ \(scheduleBatchTotal) Tage erfolgreich gespeichert"
+                    : "✓ \(lastBatchDayName) erfolgreich gespeichert"
+                startPeriodicStatusPolling()
+                
+                // Entprellte (debounced) Status-Abfrage am Ende der Übertragung
+                schedulePostSyncWorkItem?.cancel()
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self = self, self.isConnected else { return }
+                    self.syncClockAndQueryStatus()
+                }
+                schedulePostSyncWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+            }
+            return
+        }
+        
+        let next = pendingScheduleQueue.removeFirst()
+        let dayIndex = next.dayIndex
+        let slots = next.slots
+        let dayName = DaySchedule.dayNames[min(max(0, dayIndex), 6)]
+        lastBatchDayName = dayName
         
         // eQ-3 Wochentage: 0=Samstag, 1=Sonntag, 2=Montag, 3=Dienstag, 4=Mittwoch, 5=Donnerstag, 6=Freitag
         let eq3DayIndex = UInt8((dayIndex + 2) % 7)
@@ -1333,20 +1423,38 @@ public class ThermostatManager: NSObject, ObservableObject {
             payload.append(144)
         }
         
-        statusMessage = "Übertrage Programm für \(dayName)..."
+        awaitingScheduleAckEq3Day = eq3DayIndex
+        statusMessage = scheduleBatchTotal > 1
+            ? "Übertrage \(dayName) (\(scheduleBatchCompleted + 1)/\(scheduleBatchTotal))..."
+            : "Übertrage Programm für \(dayName)..."
         AppLogger.shared.log("CMD", "Sende Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)): \(payload.count) Bytes")
         sendBytes(payload)
         
-        // Entprellte (debounced) Status-Abfrage am Ende einer Mehrtages-Übertragung,
-        // damit das Thermostat bei mehreren Tagen nicht mit 0x03-Paketen überflutet wird.
-        schedulePostSyncWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self = self, self.isConnected else { return }
-            self.syncClockAndQueryStatus()
+        scheduleAckTimeoutWorkItem?.cancel()
+        let timeoutWork = DispatchWorkItem { [weak self] in
+            guard let self = self,
+                  self.isSendingScheduleBatch,
+                  self.awaitingScheduleAckEq3Day == eq3DayIndex else { return }
+            AppLogger.shared.log("WARN", "ACK-Timeout für \(dayName) (eQ-3 Tag \(eq3DayIndex)) – fahre mit nächstem Tag fort")
+            self.advanceScheduleQueue(acked: false)
         }
-        schedulePostSyncWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
-        return true
+        scheduleAckTimeoutWorkItem = timeoutWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: timeoutWork)
+    }
+    
+    private func advanceScheduleQueue(acked: Bool) {
+        scheduleAckTimeoutWorkItem?.cancel()
+        scheduleAckTimeoutWorkItem = nil
+        awaitingScheduleAckEq3Day = nil
+        scheduleBatchCompleted += 1
+        
+        scheduleNextStepWorkItem?.cancel()
+        let nextWork = DispatchWorkItem { [weak self] in
+            guard let self = self, self.isSendingScheduleBatch else { return }
+            self.sendNextQueuedSchedule()
+        }
+        scheduleNextStepWorkItem = nextWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: nextWork)
     }
     
     /// Synchronisiert Datum und Uhrzeit mit dem iPhone und fordert Status an
@@ -1610,6 +1718,15 @@ extension ThermostatManager: CBCentralManagerDelegate {
         }
         connectionWatchdogTimer?.invalidate()
         connectionWatchdogTimer = nil
+        scheduleAckTimeoutWorkItem?.cancel()
+        scheduleAckTimeoutWorkItem = nil
+        scheduleNextStepWorkItem?.cancel()
+        scheduleNextStepWorkItem = nil
+        pendingScheduleQueue.removeAll()
+        awaitingScheduleAckEq3Day = nil
+        isSendingScheduleBatch = false
+        scheduleBatchCompleted = 0
+        scheduleBatchTotal = 0
         isConnecting = false
         isConnected = false
         commandCharacteristic = nil
@@ -1830,6 +1947,12 @@ extension ThermostatManager: CBPeripheralDelegate {
             let uiDayIndex = (Int(eq3DayIndex) + 5) % 7
             let dayName = DaySchedule.dayNames[min(max(0, uiDayIndex), 6)]
             AppLogger.shared.log("STATUS", "Thermostat hat Zeitplan für \(dayName) (eQ-3 Tag \(eq3DayIndex)) erfolgreich gespeichert")
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                if self.isSendingScheduleBatch && self.awaitingScheduleAckEq3Day == eq3DayIndex {
+                    self.advanceScheduleQueue(acked: true)
+                }
+            }
         } else {
             AppLogger.shared.log("BLE", "Unbekanntes Paket: [\(hex)]")
         }

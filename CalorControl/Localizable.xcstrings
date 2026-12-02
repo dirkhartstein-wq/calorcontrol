@@ -1460,6 +1460,26 @@
           }
         }
       }
+    },
+    "Alle %lld geänderten Tage speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save all %lld modified days"
+          }
+        }
+      }
+    },
+    "Übertrage %lld/%lld...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferring %lld/%lld..."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

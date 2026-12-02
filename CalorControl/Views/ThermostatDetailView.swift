@@ -11,6 +11,7 @@ public struct ThermostatDetailView: View {
     @State private var renameText: String = ""
     @State private var selectedDay: Int = 0 // 0 = Mo, 1 = Di, ... 6 = So
     @State private var editingSlots: [ScheduleSlot] = []
+    @State private var draftSchedules: [Int: [ScheduleSlot]] = [:]
     @State private var showDeleteAlert: Bool = false
     @State private var showLogSheet: Bool = false
     @State private var showingAddSlotSheet: Bool = false
@@ -274,15 +275,21 @@ public struct ThermostatDetailView: View {
             }
         }
         .onReceive(manager.$lastLoadedScheduleDay) { day in
-            guard day != nil else { return }
-            if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
-                editingSlots = sched.slots
+            guard let day = day else { return }
+            if day == selectedDay && draftSchedules[selectedDay] == nil {
+                if let sched = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == day }) {
+                    editingSlots = sched.slots
+                }
             }
+        }
+        .onChange(of: manager.thermostat?.id) { _ in
+            draftSchedules.removeAll()
         }
         .onReceive(manager.$thermostat) { t in
             if let t = t {
                 currentTemp = t.targetTemperature
-                if editingSlots.isEmpty, let sched = t.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
+                if editingSlots.isEmpty && draftSchedules[selectedDay] == nil,
+                   let sched = t.weeklySchedule.first(where: { $0.dayIndex == selectedDay }) {
                     editingSlots = sched.slots
                 }
             }
@@ -914,6 +921,7 @@ public struct ThermostatDetailView: View {
             HStack(spacing: 8) {
                 ForEach(0..<7, id: \.self) { idx in
                     let isSelected = (selectedDay == idx)
+                    let hasDraft = (draftSchedules[idx] != nil)
                     Button(action: {
                         selectedDay = idx
                         loadSchedule(for: idx)
@@ -922,12 +930,16 @@ public struct ThermostatDetailView: View {
                             Text(DaySchedule.dayShortNames[idx])
                                 .font(.subheadline.bold())
                             Circle()
-                                .fill(isSelected ? Color.orange : Color.clear)
-                                .frame(width: 4, height: 4)
+                                .fill(hasDraft ? Color.blue : (isSelected ? Color.orange : Color.clear))
+                                .frame(width: 5, height: 5)
                         }
                         .frame(minWidth: 42, maxWidth: .infinity, minHeight: 50)
-                        .background(isSelected ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground))
-                        .foregroundColor(isSelected ? .orange : .primary)
+                        .background(isSelected ? Color.orange.opacity(0.18) : (hasDraft ? Color.blue.opacity(0.12) : Color(.secondarySystemBackground)))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(hasDraft && !isSelected ? Color.blue.opacity(0.45) : Color.clear, lineWidth: 1)
+                        )
+                        .foregroundColor(isSelected ? .orange : (hasDraft ? .blue : .primary))
                         .cornerRadius(12)
                     }
                 }
@@ -1042,8 +1054,23 @@ public struct ThermostatDetailView: View {
                         Spacer()
                         
                         // Temperatur Stepper
-                        Stepper("", value: $editingSlots[i].temperature, in: 4.5...30.0, step: 0.5)
-                            .labelsHidden()
+                        Stepper(
+                            "",
+                            value: Binding(
+                                get: {
+                                    guard i < editingSlots.count else { return 20.0 }
+                                    return editingSlots[i].temperature
+                                },
+                                set: { newVal in
+                                    guard i < editingSlots.count else { return }
+                                    editingSlots[i].temperature = newVal
+                                    draftSchedules[selectedDay] = editingSlots
+                                }
+                            ),
+                            in: 4.5...30.0,
+                            step: 0.5
+                        )
+                        .labelsHidden()
                         
                         if editingSlots.count > 1 && !isLast {
                             Button(action: {
@@ -1065,7 +1092,10 @@ public struct ThermostatDetailView: View {
     }
     
     private var scheduleActionsSection: some View {
-        VStack(spacing: 12) {
+        let isBusy = manager.isSendingScheduleBatch
+        let canSend = manager.isConnected && !isBusy
+        let draftCount = draftSchedules.count
+        return VStack(spacing: 12) {
             if !manager.isConnected {
                 HStack(spacing: 8) {
                     Image(systemName: "antenna.radiowaves.left.and.right.slash")
@@ -1081,20 +1111,38 @@ public struct ThermostatDetailView: View {
             }
             
             Button(action: {
-                manager.sendSchedule(dayIndex: selectedDay, slots: editingSlots)
+                if draftSchedules.count > 1 {
+                    let batch = draftSchedules.keys.sorted().compactMap { key in
+                        draftSchedules[key].map { (key, $0) }
+                    }
+                    draftSchedules.removeAll()
+                    manager.sendSchedules(batch)
+                } else {
+                    draftSchedules.removeValue(forKey: selectedDay)
+                    manager.sendSchedules([(selectedDay, editingSlots)])
+                }
             }) {
-                HStack {
-                    Image(systemName: "arrow.up.circle.fill")
-                    Text("Auf Thermostat speichern")
+                HStack(spacing: 8) {
+                    if isBusy {
+                        ProgressView()
+                            .tint(.white)
+                        Text("Übertrage \(min(manager.scheduleBatchCompleted + 1, max(1, manager.scheduleBatchTotal)))/\(max(1, manager.scheduleBatchTotal))...")
+                    } else if draftCount > 1 {
+                        Image(systemName: "arrow.up.circle.fill")
+                        Text("Alle \(draftCount) geänderten Tage speichern")
+                    } else {
+                        Image(systemName: "arrow.up.circle.fill")
+                        Text("Auf Thermostat speichern")
+                    }
                 }
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(manager.isConnected ? Color.orange : Color(.systemGray3))
+                .background(canSend ? Color.orange : Color(.systemGray3))
                 .foregroundColor(.white)
                 .cornerRadius(14)
             }
-            .disabled(!manager.isConnected)
+            .disabled(!canSend)
             
             HStack(spacing: 12) {
                 Button(action: copyToWeekdays) {
@@ -1105,7 +1153,7 @@ public struct ThermostatDetailView: View {
                         .background(Color(.secondarySystemBackground))
                         .cornerRadius(10)
                 }
-                .disabled(!manager.isConnected)
+                .disabled(!canSend)
                 
                 Button(action: copyToAllDays) {
                     Text("Auf alle Tage kopieren")
@@ -1115,9 +1163,9 @@ public struct ThermostatDetailView: View {
                         .background(Color(.secondarySystemBackground))
                         .cornerRadius(10)
                 }
-                .disabled(!manager.isConnected)
+                .disabled(!canSend)
             }
-            .opacity(manager.isConnected ? 1.0 : 0.5)
+            .opacity(canSend ? 1.0 : 0.5)
         }
         .padding(.top, 8)
     }
@@ -1125,14 +1173,19 @@ public struct ThermostatDetailView: View {
     // MARK: - Schedule Helpers
     
     private func loadSchedule(for day: Int) {
+        if let draft = draftSchedules[day] {
+            editingSlots = draft
+            return
+        }
+        
         if let schedule = manager.thermostat?.weeklySchedule.first(where: { $0.dayIndex == day }) {
             editingSlots = schedule.slots
         } else {
             editingSlots = DaySchedule.defaultSchedule(for: day).slots
         }
         
-        // Fragt das Live-Profil vom Thermostat ab, falls verbunden
-        if manager.isConnected {
+        // Fragt das Live-Profil vom Thermostat ab, falls verbunden und gerade keine Mehrtages-Übertragung läuft
+        if manager.isConnected && !manager.isSendingScheduleBatch {
             manager.querySchedule(dayIndex: day)
         }
     }
@@ -1157,6 +1210,7 @@ public struct ThermostatDetailView: View {
                 editingSlots[nextIdx].endMinute = (adjustedTotal % 60) / 10 * 10
             }
         }
+        draftSchedules[selectedDay] = editingSlots
     }
     
     private func stepSlotTime(index: Int, deltaMinutes: Int) {
@@ -1179,6 +1233,7 @@ public struct ThermostatDetailView: View {
             if targetTotal > prevEnd {
                 let newSlot = ScheduleSlot(endHour: endHour, endMinute: endMinute, temperature: temperature)
                 editingSlots.insert(newSlot, at: editingSlots.count - 1)
+                draftSchedules[selectedDay] = editingSlots
                 return
             }
         }
@@ -1188,6 +1243,7 @@ public struct ThermostatDetailView: View {
             let lastTemp = editingSlots.first?.temperature ?? 17.0
             editingSlots.append(ScheduleSlot(endHour: 24, endMinute: 0, temperature: lastTemp))
         }
+        draftSchedules[selectedDay] = editingSlots
     }
     
     private func removeSlot(at index: Int) {
@@ -1198,22 +1254,19 @@ public struct ThermostatDetailView: View {
             editingSlots[editingSlots.count - 1].endHour = 24
             editingSlots[editingSlots.count - 1].endMinute = 0
         }
+        draftSchedules[selectedDay] = editingSlots
     }
     
     private func copyToWeekdays() {
-        for (offset, day) in (0...4).enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
-                manager.sendSchedule(dayIndex: day, slots: editingSlots)
-            }
+        for day in 0...4 {
+            draftSchedules.removeValue(forKey: day)
         }
+        manager.sendSchedules((0...4).map { ($0, editingSlots) })
     }
     
     private func copyToAllDays() {
-        for (offset, day) in (0...6).enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(offset) * 0.35) {
-                manager.sendSchedule(dayIndex: day, slots: editingSlots)
-            }
-        }
+        draftSchedules.removeAll()
+        manager.sendSchedules((0...6).map { ($0, editingSlots) })
     }
     
     // MARK: - Allgemeine Helpers
