@@ -53,11 +53,6 @@ public struct ThermostatEntityQuery: EntityStringQuery {
     public func suggestedEntities() async throws -> [ThermostatAppEntity] {
         allEntities()
     }
-    
-    @MainActor
-    public func defaultResult() async -> ThermostatAppEntity? {
-        allEntities().first
-    }
 }
 
 public enum HeatingSceneAppEnum: String, AppEnum {
@@ -88,10 +83,10 @@ public struct SetThermostatTemperatureIntent: AppIntent {
     public static var description = IntentDescription("Stellt die Solltemperatur eines eQ-3 Bluetooth-Thermostats direkt per Bluetooth ein.")
     public static var openAppWhenRun: Bool = false
     
-    @Parameter(title: "Thermostat")
+    @Parameter(title: "Thermostat", requestValueDialog: "Für welchen Raum?")
     public var thermostat: ThermostatAppEntity
     
-    @Parameter(title: "Zieltemperatur (°C)", default: 21.0, inclusiveRange: (4.5, 30.0))
+    @Parameter(title: "Zieltemperatur (°C)", inclusiveRange: (4.5, 30.0), requestValueDialog: "Auf welche Temperatur soll ich stellen?")
     public var temperature: Double
     
     public static var parameterSummary: some ParameterSummary {
@@ -131,7 +126,7 @@ public struct ToggleBoostIntent: AppIntent {
     public static var description = IntentDescription("Aktiviert oder beendet den Schnellheiz-Boost (80% Ventilöffnung) an einem Thermostat.")
     public static var openAppWhenRun: Bool = false
     
-    @Parameter(title: "Thermostat")
+    @Parameter(title: "Thermostat", requestValueDialog: "Für welchen Raum?")
     public var thermostat: ThermostatAppEntity
     
     @Parameter(title: "Boost aktivieren", default: true)
@@ -177,7 +172,7 @@ public struct RunHeatingSceneIntent: AppIntent {
     public static var description = IntentDescription("Schaltet alle erreichbaren Thermostate nacheinander in Eco, Auto oder Komfort.")
     public static var openAppWhenRun: Bool = false
     
-    @Parameter(title: "Szene", default: .eco)
+    @Parameter(title: "Szene", requestValueDialog: "Welche Heizszene soll gestartet werden?")
     public var scene: HeatingSceneAppEnum
     
     public static var parameterSummary: some ParameterSummary {
