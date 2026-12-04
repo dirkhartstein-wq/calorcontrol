@@ -111,6 +111,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
     
     public var lastUpdated: Date?
     public var lastSyncedDate: Date?
+    public var holidayEndDate: Date? = nil
     public var weeklySchedule: [DaySchedule]
     public var syncedScheduleDays: Set<Int> = []
     
@@ -211,6 +212,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         firmwareVersion: String? = nil,
         lastUpdated: Date? = nil,
         lastSyncedDate: Date? = nil,
+        holidayEndDate: Date? = nil,
         weeklySchedule: [DaySchedule] = DaySchedule.defaultWeek(),
         syncedScheduleDays: Set<Int> = []
     ) {
@@ -236,6 +238,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         self.firmwareVersion = firmwareVersion
         self.lastUpdated = lastUpdated
         self.lastSyncedDate = lastSyncedDate
+        self.holidayEndDate = holidayEndDate
         self.weeklySchedule = weeklySchedule
         self.syncedScheduleDays = syncedScheduleDays
         self.propagateSyncedSchedulesToDefaultDays()
@@ -265,6 +268,7 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         firmwareVersion = try container.decodeIfPresent(String.self, forKey: .firmwareVersion)
         lastUpdated = try container.decodeIfPresent(Date.self, forKey: .lastUpdated)
         lastSyncedDate = try container.decodeIfPresent(Date.self, forKey: .lastSyncedDate)
+        holidayEndDate = try container.decodeIfPresent(Date.self, forKey: .holidayEndDate)
         weeklySchedule = try container.decodeIfPresent([DaySchedule].self, forKey: .weeklySchedule) ?? DaySchedule.defaultWeek()
         syncedScheduleDays = try container.decodeIfPresent(Set<Int>.self, forKey: .syncedScheduleDays) ?? []
         propagateSyncedSchedulesToDefaultDays()

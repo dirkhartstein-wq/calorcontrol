@@ -33,6 +33,7 @@ public struct ContentView: View {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     VStack(spacing: 0) {
                         statusBanner
+                        scenesBar
                         scanAndDeviceList
                     }
                     .navigationTitle("CalorControl")
@@ -88,6 +89,7 @@ public struct ContentView: View {
                 NavigationView {
                     VStack(spacing: 0) {
                         statusBanner
+                        scenesBar
                         scanAndDeviceList
                     }
                     .navigationTitle("CalorControl")
@@ -240,6 +242,83 @@ public struct ContentView: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(Color(.systemGroupedBackground))
+    }
+    
+    @ViewBuilder
+    private var scenesBar: some View {
+        if !manager.discoveredDevices.isEmpty {
+            let accessibleDevices = manager.discoveredDevices.filter {
+                store.canAccessDevice($0.id, in: manager.discoveredDevices)
+            }
+            VStack(spacing: 6) {
+                if manager.isRunningScene {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .scaleEffect(0.8)
+                        Text(manager.sceneProgressText)
+                            .font(.caption.bold())
+                            .lineLimit(1)
+                        Spacer()
+                        Button("Stopp") {
+                            manager.cancelScene()
+                        }
+                        .font(.caption.bold())
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Color.red.opacity(0.16))
+                        .foregroundColor(.red)
+                        .cornerRadius(8)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .cornerRadius(12)
+                } else {
+                    HStack(spacing: 8) {
+                        ForEach(HeatingScene.allCases) { scene in
+                            let tint: Color = scene == .eco ? .green : (scene == .auto ? .blue : .orange)
+                            Button(action: {
+                                manager.runScene(scene, devices: accessibleDevices)
+                            }) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: scene.iconName)
+                                        .font(.caption2.bold())
+                                    Text(LocalizedStringKey(scene.title))
+                                        .font(.caption.bold())
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(tint.opacity(0.14))
+                                .foregroundColor(tint)
+                                .cornerRadius(10)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                
+                if let banner = manager.sceneResultBanner {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                            .font(.caption)
+                        Text(banner)
+                            .font(.caption.bold())
+                            .foregroundColor(.green)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.green.opacity(0.14))
+                    .cornerRadius(8)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(Color(.systemGroupedBackground))
+        }
     }
     
     // MARK: - iPad Platzhalter wenn kein Gerät gewählt

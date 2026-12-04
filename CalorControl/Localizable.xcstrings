@@ -1610,6 +1610,186 @@
           }
         }
       }
+    },
+    "Urlaubsmodus planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule Holiday Mode"
+          }
+        }
+      }
+    },
+    "Urlaubsmodus aktiv – bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday Mode Active – Edit"
+          }
+        }
+      }
+    },
+    "Urlaubsmodus aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday Mode Active"
+          }
+        }
+      }
+    },
+    "Urlaubsmodus aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activate Holiday Mode"
+          }
+        }
+      }
+    },
+    "Urlaubsmodus beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End Holiday Mode"
+          }
+        }
+      }
+    },
+    "Beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
+    "Bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until"
+          }
+        }
+      }
+    },
+    "Bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until %@"
+          }
+        }
+      }
+    },
+    "+2 Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+2 Days"
+          }
+        }
+      }
+    },
+    "+7 Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+7 Days"
+          }
+        }
+      }
+    },
+    "+14 Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+14 Days"
+          }
+        }
+      }
+    },
+    "Alle Eco": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Eco"
+          }
+        }
+      }
+    },
+    "Alle Auto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Auto"
+          }
+        }
+      }
+    },
+    "Alle Komfort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Comfort"
+          }
+        }
+      }
+    },
+    "Stopp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Zieltemperatur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target Temperature"
+          }
+        }
+      }
+    },
+    "Rückkehrdatum & Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return Date & Time"
+          }
+        }
+      }
+    },
+    "Nach Ablauf wechselt das Thermostat automatisch zurück in das Wochenprogramm (Auto).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once ended, the thermostat automatically returns to its weekly Auto schedule."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

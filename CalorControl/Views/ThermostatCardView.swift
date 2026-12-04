@@ -111,12 +111,13 @@ public struct ThermostatCardView: View {
                         }
                         
                         if let mode = device.modeDescription {
-                            Text(mode)
+                            let modeColor: Color = (device.isHoliday == true) ? .purple : tempColor
+                            Text(LocalizedStringKey(mode))
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(tempColor.opacity(0.15))
-                                .foregroundColor(tempColor)
+                                .background(modeColor.opacity(0.15))
+                                .foregroundColor(modeColor)
                                 .cornerRadius(6)
                         }
                     }

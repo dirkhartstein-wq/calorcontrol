@@ -25,6 +25,7 @@ public struct ThermostatDetailView: View {
     @State private var showingTimeEditSheet: Bool = false
     @State private var activeSlotIndexForTimeEdit: Int = 0
     @State private var showTemplateSheet: Bool = false
+    @State private var showHolidaySheet: Bool = false
     
     // Sicherung & Wiederherstellung
     @State private var showBackupSuccessAlert: Bool = false
@@ -308,6 +309,9 @@ public struct ThermostatDetailView: View {
                 currentSlots: editingSlots
             )
         }
+        .sheet(isPresented: $showHolidaySheet) {
+            HolidayModeSheet(manager: manager)
+        }
         .onAppear {
             let weekday = Calendar.current.component(.weekday, from: Date())
             let todayUIIndex = (weekday + 5) % 7 // 0=Mo, 1=Di ... 5=Sa, 6=So
@@ -483,6 +487,39 @@ public struct ThermostatDetailView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
             
+            if manager.thermostat?.isHoliday == true {
+                HStack(spacing: 8) {
+                    Image(systemName: "airplane")
+                        .foregroundColor(.purple)
+                        .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Urlaubsmodus aktiv")
+                            .font(.caption.bold())
+                            .foregroundColor(.purple)
+                        if let end = manager.thermostat?.holidayEndDate {
+                            Text("Bis \(formatSyncDate(end))")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if isThisConnected {
+                        Button("Beenden") {
+                            manager.cancelHolidayMode()
+                        }
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.purple.opacity(0.18))
+                        .foregroundColor(.purple)
+                        .cornerRadius(8)
+                    }
+                }
+                .padding(10)
+                .background(Color.purple.opacity(0.12))
+                .cornerRadius(10)
+            }
+            
             if !isThisConnected && isWeak, let rssi = discDevice?.rssi {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "wifi.exclamationmark")
@@ -609,8 +646,9 @@ public struct ThermostatDetailView: View {
                 .font(.headline)
             
             HStack(spacing: 10) {
-                let isAuto = !(manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false)
-                let isManual = (manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false)
+                let isHoliday = (manager.thermostat?.isHoliday ?? false)
+                let isAuto = !(manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false) && !isHoliday
+                let isManual = (manager.thermostat?.isManual ?? true) && !(manager.thermostat?.isBoost ?? false) && !isHoliday
                 let isBoost = (manager.thermostat?.isBoost ?? false)
                 
                 Button(action: {
@@ -658,6 +696,23 @@ public struct ThermostatDetailView: View {
                     .cornerRadius(12)
                 }
             }
+            
+            Button(action: {
+                showHolidaySheet = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "airplane")
+                    Text((manager.thermostat?.isHoliday ?? false) ? "Urlaubsmodus aktiv – bearbeiten" : "Urlaubsmodus planen")
+                }
+                .font(.subheadline.bold())
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background((manager.thermostat?.isHoliday ?? false) ? Color.purple : Color.purple.opacity(0.14))
+                .foregroundColor((manager.thermostat?.isHoliday ?? false) ? .white : .purple)
+                .cornerRadius(12)
+            }
+            .disabled(!manager.isConnected)
+            .opacity(manager.isConnected ? 1.0 : 0.6)
         }
     }
     
@@ -703,7 +758,11 @@ public struct ThermostatDetailView: View {
                     value: (manager.thermostat?.isHoliday ?? false) ? "Aktiv" : "Inaktiv",
                     icon: "airplane",
                     color: (manager.thermostat?.isHoliday ?? false) ? .purple : .secondary
-                )
+                ) {
+                    if manager.isConnected {
+                        showHolidaySheet = true
+                    }
+                }
                 
                 StatusCard(
                     title: "Zeitzone",
@@ -1798,5 +1857,118 @@ struct SingleDeviceRestoreSheet: View {
                 }
             }
         }
+    }
+}
+
+/// Konfigurations-Sheet für den eQ-3 Urlaubs- & Abwesenheitsmodus (0x40)
+struct HolidayModeSheet: View {
+    @ObservedObject var manager: ThermostatManager
+    @Environment(\.presentationMode) var presentationMode
+    
+    @State private var temperature: Double = 16.0
+    @State private var endDate: Date = Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date().addingTimeInterval(172800)
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Zieltemperatur")) {
+                    HStack {
+                        Text("\(String(format: "%.1f", temperature)) °C")
+                            .font(.title2.bold())
+                            .foregroundColor(.purple)
+                        Spacer()
+                        Stepper("", value: $temperature, in: 4.5...30.0, step: 0.5)
+                            .labelsHidden()
+                    }
+                }
+                
+                Section(
+                    header: Text("Rückkehrdatum & Uhrzeit"),
+                    footer: Text("Nach Ablauf wechselt das Thermostat automatisch zurück in das Wochenprogramm (Auto).")
+                ) {
+                    HStack(spacing: 8) {
+                        presetChip("+2 Tage", days: 2)
+                        presetChip("+7 Tage", days: 7)
+                        presetChip("+14 Tage", days: 14)
+                    }
+                    .padding(.vertical, 4)
+                    
+                    DatePicker(
+                        "Bis",
+                        selection: $endDate,
+                        in: Date()...(Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date().addingTimeInterval(31536000)),
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+                }
+                
+                Section {
+                    Button(action: {
+                        manager.setHolidayMode(temperature: temperature, until: endDate)
+                        presentationMode.wrappedValue.dismiss()
+                    }) {
+                        HStack {
+                            Spacer()
+                            Image(systemName: "airplane")
+                            Text("Urlaubsmodus aktivieren")
+                                .fontWeight(.bold)
+                            Spacer()
+                        }
+                        .foregroundColor(.white)
+                    }
+                    .listRowBackground(Color.purple)
+                    .disabled(!manager.isConnected)
+                    
+                    if manager.thermostat?.isHoliday == true {
+                        Button(role: .destructive, action: {
+                            manager.cancelHolidayMode()
+                            presentationMode.wrappedValue.dismiss()
+                        }) {
+                            HStack {
+                                Spacer()
+                                Text("Urlaubsmodus beenden")
+                                Spacer()
+                            }
+                        }
+                        .disabled(!manager.isConnected)
+                    }
+                }
+            }
+            .navigationTitle("Urlaubsmodus")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Abbrechen") {
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                if let t = manager.thermostat, t.isHoliday {
+                    temperature = t.targetTemperature
+                    if let d = t.holidayEndDate, d > Date() {
+                        endDate = d
+                    }
+                } else if let eco = manager.thermostat?.ecoTemperature {
+                    temperature = min(eco, 17.0)
+                }
+            }
+        }
+    }
+    
+    private func presetChip(_ label: LocalizedStringKey, days: Int) -> some View {
+        Button(action: {
+            if let d = Calendar.current.date(byAdding: .day, value: days, to: Date()) {
+                endDate = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: d) ?? d
+            }
+        }) {
+            Text(label)
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.purple.opacity(0.14))
+                .foregroundColor(.purple)
+                .cornerRadius(8)
+        }
+        .buttonStyle(.borderless)
     }
 }

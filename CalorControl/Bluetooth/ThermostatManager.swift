@@ -63,6 +63,7 @@ public struct DiscoveredDevice: Identifiable, Equatable {
     public var lastTemperature: Double?
     public var isManual: Bool?
     public var isBoost: Bool?
+    public var isHoliday: Bool?
     public var valvePosition: Int?
     public var isLowBattery: Bool?
     
@@ -76,6 +77,8 @@ public struct DiscoveredDevice: Identifiable, Equatable {
     public var modeDescription: String? {
         if isBoost == true {
             return "Boost"
+        } else if isHoliday == true {
+            return "Urlaub"
         } else if isManual == true {
             return "Manuell"
         } else if isManual == false {
@@ -113,9 +116,43 @@ public struct DiscoveredDevice: Identifiable, Equatable {
         lhs.lastTemperature == rhs.lastTemperature &&
         lhs.isManual == rhs.isManual &&
         lhs.isBoost == rhs.isBoost &&
+        lhs.isHoliday == rhs.isHoliday &&
         lhs.valvePosition == rhs.valvePosition &&
         lhs.isLowBattery == rhs.isLowBattery &&
         (lhs.peripheral != nil) == (rhs.peripheral != nil)
+    }
+}
+
+/// Vordefinierte Sammel-Szenen für alle erreichbaren Räume
+public enum HeatingScene: String, CaseIterable, Identifiable {
+    case eco
+    case auto
+    case comfort
+    
+    public var id: String { rawValue }
+    
+    public var title: String {
+        switch self {
+        case .eco: return "Alle Eco"
+        case .auto: return "Alle Auto"
+        case .comfort: return "Alle Komfort"
+        }
+    }
+    
+    public var iconName: String {
+        switch self {
+        case .eco: return "moon.fill"
+        case .auto: return "calendar"
+        case .comfort: return "sun.max.fill"
+        }
+    }
+    
+    public var commandBytes: [UInt8] {
+        switch self {
+        case .eco: return [0x44]
+        case .auto: return [0x40, 0x00]
+        case .comfort: return [0x43]
+        }
     }
 }
 
@@ -158,6 +195,9 @@ public class ThermostatManager: NSObject, ObservableObject {
     @Published public var hasReceivedStatusInSession: Bool = false
     @Published public var showNoStatusWarning: Bool = false
     @Published public var showSyncCompleteBanner: Bool = false
+    @Published public var isRunningScene: Bool = false
+    @Published public var sceneProgressText: String = ""
+    @Published public var sceneResultBanner: String? = nil
     
     private var centralManager: CBCentralManager!
     private var commandCharacteristic: CBCharacteristic? = nil
@@ -170,6 +210,15 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var scheduleNextStepWorkItem: DispatchWorkItem?
     private var syncCompleteHideWorkItem: DispatchWorkItem?
     private var sessionReceivedScheduleDays: Set<Int> = []
+    private var sceneQueue: [DiscoveredDevice] = []
+    private var activeScene: HeatingScene? = nil
+    private var activeSceneDeviceId: UUID? = nil
+    private var sceneTotalCount: Int = 0
+    private var sceneCompletedCount: Int = 0
+    private var sceneSucceededCount: Int = 0
+    private var sceneStepTimeoutWorkItem: DispatchWorkItem?
+    private var sceneNextDeviceWorkItem: DispatchWorkItem?
+    private var sceneBannerHideWorkItem: DispatchWorkItem?
     private var pendingScheduleQueue: [(dayIndex: Int, slots: [ScheduleSlot])] = []
     private var awaitingScheduleAckEq3Day: UInt8? = nil
     private var lastBatchDayName: String = ""
@@ -308,6 +357,7 @@ public class ThermostatManager: NSObject, ObservableObject {
                 lastTemperature: state?.targetTemperature,
                 isManual: state?.isManual,
                 isBoost: state?.isBoost,
+                isHoliday: state?.isHoliday,
                 valvePosition: state?.valvePosition,
                 isLowBattery: state?.isLowBattery
             )
@@ -570,6 +620,7 @@ public class ThermostatManager: NSObject, ObservableObject {
             lastTemperature: newThermostat.currentEffectiveTemperature,
             isManual: newThermostat.isManual,
             isBoost: newThermostat.isBoost,
+            isHoliday: newThermostat.isHoliday,
             valvePosition: newThermostat.valvePosition,
             isLowBattery: newThermostat.isLowBattery
         )
@@ -1042,6 +1093,13 @@ public class ThermostatManager: NSObject, ObservableObject {
     }
     
     public func disconnect() {
+        disconnect(preserveScene: false)
+    }
+    
+    private func disconnect(preserveScene: Bool) {
+        if !preserveScene && isRunningScene {
+            cancelScene()
+        }
         connectionWatchdogTimer?.invalidate()
         connectionWatchdogTimer = nil
         statusResponseCheckWorkItem?.cancel()
@@ -1206,6 +1264,218 @@ public class ThermostatManager: NSObject, ObservableObject {
         sendBytes([0x44])
         schedulePostCommandQueries()
         Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
+    }
+    
+    /// Urlaubs- & Abwesenheitsmodus (0x40) mit fester Temperatur bis Enddatum/-uhrzeit aktivieren
+    public func setHolidayMode(temperature: Double, until endDate: Date) {
+        guard isConnected, commandCharacteristic != nil else {
+            statusMessage = "Nicht verbunden"
+            return
+        }
+        let clamped = max(4.5, min(30.0, temperature))
+        let tempVal = UInt8(round(clamped * 2.0))
+        let cal = Calendar.current
+        let day = cal.component(.day, from: endDate)
+        let month = cal.component(.month, from: endDate)
+        let year = cal.component(.year, from: endDate)
+        let hour = cal.component(.hour, from: endDate)
+        let minute = cal.component(.minute, from: endDate)
+        let halfHours = min(47, max(0, hour * 2 + (minute >= 30 ? 1 : 0)))
+        
+        let payload: [UInt8] = [
+            0x40,
+            0x80 | tempVal,
+            UInt8(min(31, max(1, day))),
+            UInt8(min(99, max(0, year - 2000))),
+            UInt8(halfHours),
+            UInt8(min(12, max(1, month)))
+        ]
+        
+        thermostat?.isHoliday = true
+        thermostat?.isManual = false
+        thermostat?.isBoost = false
+        thermostat?.targetTemperature = clamped
+        thermostat?.holidayEndDate = endDate
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].lastTemperature = clamped
+            discoveredDevices[idx].isHoliday = true
+            discoveredDevices[idx].isManual = false
+            discoveredDevices[idx].isBoost = false
+        }
+        saveCurrentState()
+        
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM. HH:mm"
+        statusMessage = "Urlaubsmodus (\(String(format: "%.1f", clamped))°C bis \(formatter.string(from: endDate)))..."
+        AppLogger.shared.log("CMD", "Aktiviere Urlaubsmodus: \(clamped)°C bis \(formatter.string(from: endDate))")
+        sendBytes(payload)
+        schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
+    }
+    
+    /// Beendet den aktiven Urlaubsmodus und kehrt in das Auto-Wochenprogramm zurück
+    public func cancelHolidayMode() {
+        thermostat?.isHoliday = false
+        thermostat?.holidayEndDate = nil
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].isHoliday = false
+        }
+        setMode(manual: false)
+    }
+    
+    // MARK: - Alle-Räume-Szenen (Sequenzielle Sammelsteuerung)
+    
+    /// Steuert eine Liste von Thermostaten nacheinander mit der gewählten Szene an
+    public func runScene(_ scene: HeatingScene, devices: [DiscoveredDevice]) {
+        guard !isRunningScene, !devices.isEmpty else { return }
+        
+        // Erreichbare Geräte (nach Signalstärke) zuerst, danach übrige
+        let reachable = devices.filter { $0.isRecentlySeen }.sorted { $0.rssi > $1.rssi }
+        let other = devices.filter { !$0.isRecentlySeen }
+        let ordered = reachable + other
+        
+        sceneBannerHideWorkItem?.cancel()
+        sceneResultBanner = nil
+        sceneStepTimeoutWorkItem?.cancel()
+        sceneNextDeviceWorkItem?.cancel()
+        stopPeriodicStatusPolling()
+        if isScanning { stopScan() }
+        
+        activeScene = scene
+        sceneQueue = ordered
+        sceneTotalCount = ordered.count
+        sceneCompletedCount = 0
+        sceneSucceededCount = 0
+        isRunningScene = true
+        
+        AppLogger.shared.log("CMD", "Starte Szene '\(scene.title)' für \(ordered.count) Thermostate")
+        runNextSceneDevice()
+    }
+    
+    /// Bricht eine laufende Szenen-Ausführung ab
+    public func cancelScene() {
+        sceneStepTimeoutWorkItem?.cancel()
+        sceneStepTimeoutWorkItem = nil
+        sceneNextDeviceWorkItem?.cancel()
+        sceneNextDeviceWorkItem = nil
+        sceneQueue.removeAll()
+        activeScene = nil
+        activeSceneDeviceId = nil
+        isRunningScene = false
+        sceneProgressText = ""
+        statusMessage = "Szene abgebrochen"
+        AppLogger.shared.log("CMD", "Szene durch Benutzer abgebrochen")
+        if centralManager.state == .poweredOn && !isConnected {
+            startScan()
+        }
+    }
+    
+    private func runNextSceneDevice() {
+        guard isRunningScene, let scene = activeScene else { return }
+        
+        guard !sceneQueue.isEmpty else {
+            sceneStepTimeoutWorkItem?.cancel()
+            sceneStepTimeoutWorkItem = nil
+            sceneNextDeviceWorkItem?.cancel()
+            sceneNextDeviceWorkItem = nil
+            let succeeded = sceneSucceededCount
+            let total = sceneTotalCount
+            let finishedTitle = scene.title
+            
+            isRunningScene = false
+            activeScene = nil
+            activeSceneDeviceId = nil
+            sceneProgressText = ""
+            
+            let banner = "✓ \(finishedTitle): \(succeeded)/\(total)"
+            sceneResultBanner = banner
+            statusMessage = banner
+            AppLogger.shared.log("STATUS", "Szene abgeschlossen: \(banner)")
+            
+            sceneBannerHideWorkItem?.cancel()
+            let hideWork = DispatchWorkItem { [weak self] in
+                self?.sceneResultBanner = nil
+            }
+            sceneBannerHideWorkItem = hideWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: hideWork)
+            
+            if succeeded > 0 {
+                Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
+            }
+            if centralManager.state == .poweredOn && !isConnected {
+                startScan()
+            }
+            return
+        }
+        
+        let nextDev = sceneQueue.removeFirst()
+        activeSceneDeviceId = nextDev.id
+        sceneProgressText = "\(scene.title): \(nextDev.displayName) (\(sceneCompletedCount + 1)/\(sceneTotalCount))"
+        statusMessage = sceneProgressText
+        
+        sceneStepTimeoutWorkItem?.cancel()
+        let timeoutWork = DispatchWorkItem { [weak self] in
+            guard let self = self, self.isRunningScene, self.activeSceneDeviceId == nextDev.id else { return }
+            AppLogger.shared.log("WARN", "Szene '\(scene.title)': Timeout bei \(nextDev.displayName) – überspringe")
+            if self.connectedPeripheral?.identifier == nextDev.id {
+                self.disconnect(preserveScene: true)
+            }
+            self.sceneCompletedCount += 1
+            self.activeSceneDeviceId = nil
+            let stepWork = DispatchWorkItem { [weak self] in
+                self?.runNextSceneDevice()
+            }
+            self.sceneNextDeviceWorkItem = stepWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: stepWork)
+        }
+        sceneStepTimeoutWorkItem = timeoutWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7.0, execute: timeoutWork)
+        
+        if isConnected && connectedPeripheral?.identifier == nextDev.id && commandCharacteristic != nil {
+            executeActiveSceneCommand(on: nextDev.id)
+        } else {
+            selectAndConnect(to: nextDev)
+        }
+    }
+    
+    private func executeActiveSceneCommand(on deviceId: UUID) {
+        guard isRunningScene, let scene = activeScene, activeSceneDeviceId == deviceId else { return }
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self = self,
+                  self.isRunningScene,
+                  self.activeSceneDeviceId == deviceId,
+                  self.isConnected,
+                  self.connectedPeripheral?.identifier == deviceId else { return }
+            
+            self.sendBytes(scene.commandBytes)
+            AppLogger.shared.log("CMD", "Szene '\(scene.title)' an Gerät \(deviceId.uuidString.prefix(8)) gesendet")
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self = self, self.isRunningScene, self.isConnected, self.connectedPeripheral?.identifier == deviceId else { return }
+                self.syncClockAndQueryStatus()
+            }
+            
+            self.sceneNextDeviceWorkItem?.cancel()
+            let finishStep = DispatchWorkItem { [weak self] in
+                guard let self = self, self.isRunningScene, self.activeSceneDeviceId == deviceId else { return }
+                self.sceneStepTimeoutWorkItem?.cancel()
+                self.sceneSucceededCount += 1
+                self.sceneCompletedCount += 1
+                self.activeSceneDeviceId = nil
+                if !self.sceneQueue.isEmpty {
+                    self.disconnect(preserveScene: true)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                        self?.runNextSceneDevice()
+                    }
+                } else {
+                    self.disconnect(preserveScene: true)
+                    self.runNextSceneDevice()
+                }
+            }
+            self.sceneNextDeviceWorkItem = finishStep
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: finishStep)
+        }
     }
     
     /// Kindersicherung ein-/ausschalten
@@ -1590,6 +1860,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         let savedTemp = savedState?.targetTemperature
         let savedManual = savedState?.isManual
         let savedBoost = savedState?.isBoost
+        let savedHoliday = savedState?.isHoliday
         let savedValve = savedState?.valvePosition
         let savedBattery = savedState?.isLowBattery
         
@@ -1605,6 +1876,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
             lastTemperature: savedTemp,
             isManual: savedManual,
             isBoost: savedBoost,
+            isHoliday: savedHoliday,
             valvePosition: savedValve,
             isLowBattery: savedBattery
         )
@@ -1628,6 +1900,9 @@ extension ThermostatManager: CBCentralManagerDelegate {
             }
             if discoveredDevices[index].isBoost == nil {
                 discoveredDevices[index].isBoost = savedBoost
+            }
+            if discoveredDevices[index].isHoliday == nil {
+                discoveredDevices[index].isHoliday = savedHoliday
             }
             if discoveredDevices[index].valvePosition == nil {
                 discoveredDevices[index].valvePosition = savedValve
@@ -1787,8 +2062,13 @@ extension ThermostatManager: CBPeripheralDelegate {
             }
         }
         
-        // Sobald commandCharacteristic gebunden ist, Erst-Status und alle 7 Wochentage abrufen
+        // Sobald commandCharacteristic gebunden ist, entweder Szene ausführen oder regulären Erst-Status + 7 Wochentage abrufen
         if self.commandCharacteristic != nil {
+            if self.isRunningScene && self.activeSceneDeviceId == peripheral.identifier {
+                self.executeActiveSceneCommand(on: peripheral.identifier)
+                return
+            }
+            
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 self?.syncClockAndQueryStatus()
             }
@@ -1888,6 +2168,23 @@ extension ThermostatManager: CBPeripheralDelegate {
                 current.isLowBattery = isLowBattery
                 current.lastUpdated = Date()
                 current.lastSyncedDate = Date()
+                if isHoliday && bytes.count >= 10 && bytes[6] >= 1 && bytes[6] <= 31 && bytes[9] >= 1 && bytes[9] <= 12 {
+                    let hDay = Int(bytes[6])
+                    let hYear = 2000 + Int(bytes[7])
+                    let hHalfHours = Int(bytes[8])
+                    let hMonth = Int(bytes[9])
+                    var comps = DateComponents()
+                    comps.year = hYear
+                    comps.month = hMonth
+                    comps.day = hDay
+                    comps.hour = hHalfHours / 2
+                    comps.minute = (hHalfHours % 2) * 30
+                    if let parsedDate = Calendar.current.date(from: comps) {
+                        current.holidayEndDate = parsedDate
+                    }
+                } else if !isHoliday {
+                    current.holidayEndDate = nil
+                }
                 if let custom = self.customName(for: peripheral.identifier) {
                     current.customName = custom
                 }
@@ -1902,6 +2199,7 @@ extension ThermostatManager: CBPeripheralDelegate {
                     self.discoveredDevices[idx].lastTemperature = targetTemp
                     self.discoveredDevices[idx].isManual = isManual
                     self.discoveredDevices[idx].isBoost = isBoost
+                    self.discoveredDevices[idx].isHoliday = isHoliday
                     self.discoveredDevices[idx].valvePosition = effectiveValve
                     self.discoveredDevices[idx].isLowBattery = isLowBattery
                 }
