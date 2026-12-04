@@ -525,6 +525,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
+        CalorControlShortcuts.updateAppShortcutParameters()
     }
     
     public func loadSavedState(for id: UUID) -> Thermostat? {

@@ -43,6 +43,19 @@
 	<string>28</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Calor Control</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>Kalor Kontrol</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Heizung</string>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

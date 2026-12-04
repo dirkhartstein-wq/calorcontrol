@@ -1,5 +1,6 @@
 import SwiftUI
 import StoreKit
+import AppIntents
 
 /// Zentrales Einstellungsmenü für Darstellung, Usability & System
 public struct AppSettingsView: View {
@@ -57,6 +58,11 @@ public struct AppSettingsView: View {
                     Toggle("Ventilöffnung in % anzeigen", isOn: $settingsManager.settings.showValvePercentageOnCard)
                     Toggle("Batteriezustand einblenden", isOn: $settingsManager.settings.showBatteryStatusOnCard)
                     Toggle("Auf Homescreen nach Räumen gruppieren", isOn: $settingsManager.settings.groupDevicesByRoom)
+                }
+                
+                // MARK: - Siri & Kurzbefehle
+                Section(header: Text("Siri & Kurzbefehle"), footer: Text("Alle registrierten Siri-Sprachbefehle für CalorControl in der Kurzbefehle-App anzeigen.")) {
+                    ShortcutsLink()
                 }
                 
                 // MARK: - Lizenz & Familienfreigabe

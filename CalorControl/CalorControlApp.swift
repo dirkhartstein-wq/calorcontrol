@@ -2,6 +2,10 @@ import SwiftUI
 
 @main
 struct CalorControlApp: App {
+    init() {
+        CalorControlShortcuts.updateAppShortcutParameters()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

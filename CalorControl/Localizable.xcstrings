@@ -1850,6 +1850,26 @@
           }
         }
       }
+    },
+    "Siri & Kurzbefehle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri & Shortcuts"
+          }
+        }
+      }
+    },
+    "Alle registrierten Siri-Sprachbefehle für CalorControl in der Kurzbefehle-App anzeigen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View all registered Siri voice commands for CalorControl in the Shortcuts app."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

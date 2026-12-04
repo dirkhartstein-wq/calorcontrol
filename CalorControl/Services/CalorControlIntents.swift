@@ -19,7 +19,7 @@ public struct ThermostatAppEntity: AppEntity {
     }
 }
 
-public struct ThermostatEntityQuery: EntityQuery {
+public struct ThermostatEntityQuery: EntityStringQuery {
     public init() {}
     
     @MainActor
@@ -39,6 +39,14 @@ public struct ThermostatEntityQuery: EntityQuery {
     public func entities(for identifiers: [String]) async throws -> [ThermostatAppEntity] {
         let all = allEntities()
         return identifiers.compactMap { id in all.first(where: { $0.id == id }) }
+    }
+    
+    @MainActor
+    public func entities(matching string: String) async throws -> [ThermostatAppEntity] {
+        let query = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let all = allEntities()
+        guard !query.isEmpty else { return all }
+        return all.filter { $0.name.lowercased().contains(query) }
     }
     
     @MainActor
@@ -86,6 +94,10 @@ public struct SetThermostatTemperatureIntent: AppIntent {
     @Parameter(title: "Zieltemperatur (°C)", default: 21.0, inclusiveRange: (4.5, 30.0))
     public var temperature: Double
     
+    public static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$thermostat) auf \(\.$temperature) °C stellen")
+    }
+    
     public init() {}
     
     @MainActor
@@ -125,6 +137,14 @@ public struct ToggleBoostIntent: AppIntent {
     @Parameter(title: "Boost aktivieren", default: true)
     public var enable: Bool
     
+    public static var parameterSummary: some ParameterSummary {
+        When(\.$enable, .equalTo, true) {
+            Summary("Boost für \(\.$thermostat) einschalten")
+        } otherwise: {
+            Summary("Boost für \(\.$thermostat) beenden")
+        }
+    }
+    
     public init() {}
     
     @MainActor
@@ -159,6 +179,10 @@ public struct RunHeatingSceneIntent: AppIntent {
     
     @Parameter(title: "Szene", default: .eco)
     public var scene: HeatingSceneAppEnum
+    
+    public static var parameterSummary: some ParameterSummary {
+        Summary("Heizszene \(\.$scene) starten")
+    }
     
     public init() {}
     
@@ -207,23 +231,32 @@ public struct CalorControlShortcuts: AppShortcutsProvider {
             intent: SetThermostatTemperatureIntent(),
             phrases: [
                 "Temperatur mit \(.applicationName) einstellen",
+                "Heizung mit \(.applicationName) einstellen",
                 "\(\.$thermostat) mit \(.applicationName) einstellen",
-                "Set \(\.$thermostat) temperature in \(.applicationName)"
-            ]
+                "Temperatur in \(.applicationName) ändern"
+            ],
+            shortTitle: "Temperatur einstellen",
+            systemImageName: "thermometer.medium"
         )
         AppShortcut(
             intent: ToggleBoostIntent(),
             phrases: [
-                "\(\.$thermostat) mit \(.applicationName) boosten",
-                "Boost \(\.$thermostat) in \(.applicationName)"
-            ]
+                "Boost mit \(.applicationName) einschalten",
+                "Boost in \(.applicationName) starten",
+                "\(\.$thermostat) mit \(.applicationName) boosten"
+            ],
+            shortTitle: "Boost einschalten",
+            systemImageName: "flame.fill"
         )
         AppShortcut(
             intent: RunHeatingSceneIntent(),
             phrases: [
-                "\(\.$scene) in \(.applicationName) starten",
-                "Run \(\.$scene) in \(.applicationName)"
-            ]
+                "Heizszene mit \(.applicationName) starten",
+                "\(\.$scene) mit \(.applicationName) starten",
+                "\(\.$scene) in \(.applicationName) aktivieren"
+            ],
+            shortTitle: "Heizszene starten",
+            systemImageName: "house.fill"
         )
     }
 }
