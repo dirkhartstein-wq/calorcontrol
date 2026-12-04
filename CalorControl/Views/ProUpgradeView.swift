@@ -7,8 +7,6 @@ public struct ProUpgradeView: View {
     @Environment(\.presentationMode) var presentationMode
     
     @State private var showOfferCodeRedemption: Bool = false
-    @State private var showRedeemOptionsDialog: Bool = false
-    @State private var showRedeemInfoAlert: Bool = false
     
     public init() {}
     
@@ -158,28 +156,24 @@ public struct ProUpgradeView: View {
                                     .padding(.vertical, 4)
                             }
                             .disabled(store.isPurchasing)
-                            
-                            Button(action: redeemOfferCode) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "giftcard")
-                                    Text("Gutscheincode einlösen")
-                                }
-                                .font(.footnote.weight(.medium))
-                                .foregroundColor(.orange)
-                                .padding(.vertical, 2)
-                            }
                         }
                         .padding(.horizontal)
                     }
                     
-                    // Rechtliche Links (Pflicht für App Store Review)
-                    HStack(spacing: 16) {
+                    // Rechtliche Links & dezente Code-Einlösung
+                    HStack(spacing: 12) {
                         if let privacyURL = URL(string: "https://dirkhartstein-wq.github.io/calorcontrol/") {
                             Link("Datenschutzerklärung", destination: privacyURL)
                         }
                         Text("•").foregroundColor(.secondary)
                         if let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") {
                             Link("Nutzungsbedingungen (EULA)", destination: termsURL)
+                        }
+                        if !store.isProUnlocked {
+                            Text("•").foregroundColor(.secondary)
+                            Button("Code einlösen") {
+                                presentOfferCodeSheet()
+                            }
                         }
                     }
                     .font(.caption2)
@@ -226,35 +220,6 @@ public struct ProUpgradeView: View {
                 await store.updatePurchasedStatus()
             }
         }
-        .confirmationDialog(
-            "Gutscheincode einlösen",
-            isPresented: $showRedeemOptionsDialog,
-            titleVisibility: .visible
-        ) {
-            Button("Eingabefeld in App öffnen") {
-                showOfferCodeRedemption = true
-                #if canImport(UIKit)
-                SKPaymentQueue.default().presentCodeRedemptionSheet()
-                #endif
-            }
-            Button("Im App Store einlösen") {
-                openAppStoreRedeem()
-            }
-            Button("Wie funktionieren Promo-Codes?", role: .none) {
-                showRedeemInfoAlert = true
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Löse einen von Apple bereitgestellten Aktions- oder Promo-Code für CalorControl Pro ein.")
-        }
-        .alert("Information zu Gutscheincodes", isPresented: $showRedeemInfoAlert) {
-            Button("Verstanden", role: .cancel) {}
-            Button("Im App Store öffnen") {
-                openAppStoreRedeem()
-            }
-        } message: {
-            Text("Entwickler können in App Store Connect bis zu 100 kostenlose Promo-Codes pro Version für Freunde, Familie und Tester generieren.\n\nDu kannst einen solchen Code entweder direkt hier über das iOS-Systemfenster oder im App Store (unter deinem Profil ➔ 'Code einlösen') eingeben.")
-        }
     }
     
     private func featureRow(icon: String, color: Color, title: String, subtitle: String) -> some View {
@@ -276,15 +241,10 @@ public struct ProUpgradeView: View {
         }
     }
     
-    private func redeemOfferCode() {
-        showRedeemOptionsDialog = true
-    }
-    
-    private func openAppStoreRedeem() {
-        if let url = URL(string: "https://apps.apple.com/redeem?ctx=offercodes&id=6828769525") {
-            #if canImport(UIKit)
-            UIApplication.shared.open(url)
-            #endif
-        }
+    private func presentOfferCodeSheet() {
+        showOfferCodeRedemption = true
+        #if canImport(UIKit)
+        SKPaymentQueue.default().presentCodeRedemptionSheet()
+        #endif
     }
 }

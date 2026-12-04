@@ -1540,6 +1540,66 @@
           }
         }
       }
+    },
+    "Übertragung vollständig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync complete"
+          }
+        }
+      }
+    },
+    "Code einlösen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeem Code"
+          }
+        }
+      }
+    },
+    "App-Icon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Icon"
+          }
+        }
+      }
+    },
+    "Klassisch Glühend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic Glow"
+          }
+        }
+      }
+    },
+    "Dark OLED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark OLED"
+          }
+        }
+      }
+    },
+    "Minimalistisch Hell": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimalist Light"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -467,6 +467,22 @@ public struct ThermostatDetailView: View {
             }
             .padding(.horizontal, 4)
             
+            if isThisConnected && manager.showSyncCompleteBanner {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.green)
+                        .font(.subheadline)
+                    Text("Übertragung vollständig")
+                        .font(.caption.bold())
+                        .foregroundColor(.green)
+                    Spacer()
+                }
+                .padding(10)
+                .background(Color.green.opacity(0.14))
+                .cornerRadius(10)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            
             if !isThisConnected && isWeak, let rssi = discDevice?.rssi {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "wifi.exclamationmark")

@@ -157,6 +157,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     @Published public var scheduleBatchTotal: Int = 0
     @Published public var hasReceivedStatusInSession: Bool = false
     @Published public var showNoStatusWarning: Bool = false
+    @Published public var showSyncCompleteBanner: Bool = false
     
     private var centralManager: CBCentralManager!
     private var commandCharacteristic: CBCharacteristic? = nil
@@ -167,6 +168,8 @@ public class ThermostatManager: NSObject, ObservableObject {
     private var schedulePostSyncWorkItem: DispatchWorkItem?
     private var scheduleAckTimeoutWorkItem: DispatchWorkItem?
     private var scheduleNextStepWorkItem: DispatchWorkItem?
+    private var syncCompleteHideWorkItem: DispatchWorkItem?
+    private var sessionReceivedScheduleDays: Set<Int> = []
     private var pendingScheduleQueue: [(dayIndex: Int, slots: [ScheduleSlot])] = []
     private var awaitingScheduleAckEq3Day: UInt8? = nil
     private var lastBatchDayName: String = ""
@@ -960,6 +963,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         statusResponseCheckWorkItem?.cancel()
         schedulePostSyncWorkItem?.cancel()
+        resetSessionSyncState()
         hasReceivedStatusInSession = false
         showNoStatusWarning = false
         commandCharacteristic = nil
@@ -1051,6 +1055,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         isSendingScheduleBatch = false
         scheduleBatchCompleted = 0
         scheduleBatchTotal = 0
+        resetSessionSyncState()
         hasReceivedStatusInSession = false
         showNoStatusWarning = false
         stopPeriodicStatusPolling()
@@ -1123,6 +1128,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         statusMessage = "Setze \(String(format: "%.1f", clamped))°C..."
         sendBytes(payload)
         schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
     }
     
     /// Modus umschalten: Manuell (0x40 | Temp*2) oder Auto (0x00)
@@ -1149,6 +1155,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         statusMessage = manual ? "Schalte auf Manuell..." : "Schalte auf Auto..."
         sendBytes(payload)
         schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
     }
     
     /// Boost-Modus aktivieren (0x01) oder beenden (0x00)
@@ -1174,6 +1181,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         statusMessage = active ? "Boost aktiviert (80%)" : "Boost beendet"
         sendBytes(payload)
         schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
     }
     
     /// Komfort-Temperatur aktivieren (0x43)
@@ -1388,6 +1396,7 @@ public class ThermostatManager: NSObject, ObservableObject {
                     ? "✓ \(scheduleBatchTotal) Tage erfolgreich gespeichert"
                     : "✓ \(lastBatchDayName) erfolgreich gespeichert"
                 startPeriodicStatusPolling()
+                Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
                 
                 // Entprellte (debounced) Status-Abfrage am Ende der Übertragung
                 schedulePostSyncWorkItem?.cancel()
@@ -1727,6 +1736,7 @@ extension ThermostatManager: CBCentralManagerDelegate {
         isSendingScheduleBatch = false
         scheduleBatchCompleted = 0
         scheduleBatchTotal = 0
+        resetSessionSyncState()
         isConnecting = false
         isConnected = false
         commandCharacteristic = nil
@@ -1735,6 +1745,13 @@ extension ThermostatManager: CBCentralManagerDelegate {
         stopPeriodicStatusPolling()
         let displayName = customName(for: peripheral.identifier) ?? peripheral.name ?? "Gerät"
         AppLogger.shared.log("BLE", "Getrennt von \(displayName)\(errorSuffix)")
+    }
+    
+    private func resetSessionSyncState() {
+        syncCompleteHideWorkItem?.cancel()
+        syncCompleteHideWorkItem = nil
+        sessionReceivedScheduleDays.removeAll()
+        showSyncCompleteBanner = false
     }
 }
 
@@ -1938,6 +1955,18 @@ extension ThermostatManager: CBPeripheralDelegate {
                     self.thermostat = current
                     self.lastLoadedScheduleDay = uiDayIndex
                     self.saveCurrentState()
+                    
+                    let isNewDayInSession = self.sessionReceivedScheduleDays.insert(uiDayIndex).inserted
+                    if isNewDayInSession && self.sessionReceivedScheduleDays.count == 7 {
+                        self.showSyncCompleteBanner = true
+                        AppLogger.shared.log("STATUS", "Alle 7 Wochentage vollständig vom Thermostat übertragen")
+                        self.syncCompleteHideWorkItem?.cancel()
+                        let hideWork = DispatchWorkItem { [weak self] in
+                            self?.showSyncCompleteBanner = false
+                        }
+                        self.syncCompleteHideWorkItem = hideWork
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: hideWork)
+                    }
                 }
             }
         }

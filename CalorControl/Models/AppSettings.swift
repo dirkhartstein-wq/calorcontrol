@@ -87,6 +87,29 @@ public enum SortOption: String, Codable, CaseIterable {
     }
 }
 
+/// Wählbares App-Icon für den Homescreen
+public enum AppIconOption: String, Codable, CaseIterable {
+    case classic = "classic"
+    case darkOLED = "darkOLED"
+    case minimalLight = "minimalLight"
+    
+    public var title: String {
+        switch self {
+        case .classic: return "Klassisch Glühend"
+        case .darkOLED: return "Dark OLED"
+        case .minimalLight: return "Minimalistisch Hell"
+        }
+    }
+    
+    public var alternateIconName: String? {
+        switch self {
+        case .classic: return nil
+        case .darkOLED: return "AppIcon-Dark"
+        case .minimalLight: return "AppIcon-Light"
+        }
+    }
+}
+
 /// Datenmodell für alle speicherbaren App- und Darstellungs-Einstellungen
 public struct AppSettings: Codable, Equatable {
     public var dashboardLayout: DashboardLayout
@@ -99,6 +122,7 @@ public struct AppSettings: Codable, Equatable {
     public var showValvePercentageOnCard: Bool
     public var showBatteryStatusOnCard: Bool
     public var groupDevicesByRoom: Bool
+    public var appIcon: AppIconOption
     
     public init(
         dashboardLayout: DashboardLayout = .cards,
@@ -110,7 +134,8 @@ public struct AppSettings: Codable, Equatable {
         showQuickButtonsOnCard: Bool = true,
         showValvePercentageOnCard: Bool = true,
         showBatteryStatusOnCard: Bool = true,
-        groupDevicesByRoom: Bool = false
+        groupDevicesByRoom: Bool = false,
+        appIcon: AppIconOption = .classic
     ) {
         self.dashboardLayout = dashboardLayout
         self.dialStyle = dialStyle
@@ -122,6 +147,22 @@ public struct AppSettings: Codable, Equatable {
         self.showValvePercentageOnCard = showValvePercentageOnCard
         self.showBatteryStatusOnCard = showBatteryStatusOnCard
         self.groupDevicesByRoom = groupDevicesByRoom
+        self.appIcon = appIcon
+    }
+    
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dashboardLayout = try container.decodeIfPresent(DashboardLayout.self, forKey: .dashboardLayout) ?? .cards
+        dialStyle = try container.decodeIfPresent(DialStyle.self, forKey: .dialStyle) ?? .circular
+        themeColor = try container.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? .dynamicTemp
+        sortOption = try container.decodeIfPresent(SortOption.self, forKey: .sortOption) ?? .custom
+        customSortOrder = try container.decodeIfPresent([String].self, forKey: .customSortOrder) ?? []
+        hapticFeedbackEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? true
+        showQuickButtonsOnCard = try container.decodeIfPresent(Bool.self, forKey: .showQuickButtonsOnCard) ?? true
+        showValvePercentageOnCard = try container.decodeIfPresent(Bool.self, forKey: .showValvePercentageOnCard) ?? true
+        showBatteryStatusOnCard = try container.decodeIfPresent(Bool.self, forKey: .showBatteryStatusOnCard) ?? true
+        groupDevicesByRoom = try container.decodeIfPresent(Bool.self, forKey: .groupDevicesByRoom) ?? false
+        appIcon = try container.decodeIfPresent(AppIconOption.self, forKey: .appIcon) ?? .classic
     }
 }
 
@@ -194,5 +235,24 @@ public final class AppSettingsManager: ObservableObject {
             generator.impactOccurred()
             #endif
         }
+    }
+    
+    /// Wechselt das Homescreen-App-Icon auf Wunsch des Nutzers
+    public func setAppIcon(_ option: AppIconOption) {
+        settings.appIcon = option
+        #if canImport(UIKit)
+        DispatchQueue.main.async {
+            guard UIApplication.shared.supportsAlternateIcons else { return }
+            let targetName = option.alternateIconName
+            guard UIApplication.shared.alternateIconName != targetName else { return }
+            UIApplication.shared.setAlternateIconName(targetName) { error in
+                if let error = error {
+                    AppLogger.shared.log("ERROR", "App-Icon konnte nicht geändert werden: \(error.localizedDescription)")
+                } else {
+                    AppLogger.shared.log("UI", "App-Icon auf '\(option.title)' umgestellt")
+                }
+            }
+        }
+        #endif
     }
 }

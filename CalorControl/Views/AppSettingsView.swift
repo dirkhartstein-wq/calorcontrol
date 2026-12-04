@@ -8,8 +8,6 @@ public struct AppSettingsView: View {
     @Environment(\.presentationMode) var presentationMode
     
     @State private var showOfferCodeRedemption: Bool = false
-    @State private var showRedeemOptionsDialog: Bool = false
-    @State private var showRedeemInfoAlert: Bool = false
     
     public init() {}
     
@@ -41,6 +39,15 @@ public struct AppSettingsView: View {
                             Text(opt.title).tag(opt)
                         }
                     }
+                    
+                    Picker("App-Icon", selection: $settingsManager.settings.appIcon) {
+                        ForEach(AppIconOption.allCases, id: \.self) { icon in
+                            Text(LocalizedStringKey(icon.title)).tag(icon)
+                        }
+                    }
+                    .onChange(of: settingsManager.settings.appIcon) { newIcon in
+                        settingsManager.setAppIcon(newIcon)
+                    }
                 }
                 
                 // MARK: - Kachel-Details & Haptik
@@ -52,7 +59,7 @@ public struct AppSettingsView: View {
                     Toggle("Auf Homescreen nach Räumen gruppieren", isOn: $settingsManager.settings.groupDevicesByRoom)
                 }
                 
-                // MARK: - Gutscheincodes & Familienfreigabe
+                // MARK: - Lizenz & Familienfreigabe
                 Section(header: Text("CalorControl Pro & Lizenzen"), footer: Text("CalorControl Pro unterstützt die offizielle Apple-Familienfreigabe für bis zu 6 Personen im Haushalt.")) {
                     if store.isProUnlocked {
                         HStack {
@@ -65,17 +72,10 @@ public struct AppSettingsView: View {
                                 .font(.caption.bold())
                                 .foregroundColor(.secondary)
                         }
-                    }
-                    
-                    Button(action: redeemOfferCode) {
-                        HStack {
-                            Image(systemName: "giftcard.fill")
-                                .foregroundColor(.orange)
-                            Text("Gutscheincode einlösen")
-                                .foregroundColor(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
+                    } else {
+                        Button(action: presentOfferCodeSheet) {
+                            Text("Code einlösen")
+                                .font(.footnote)
                                 .foregroundColor(.secondary)
                         }
                     }
@@ -121,46 +121,12 @@ public struct AppSettingsView: View {
                 await store.updatePurchasedStatus()
             }
         }
-        .confirmationDialog(
-            "Gutscheincode einlösen",
-            isPresented: $showRedeemOptionsDialog,
-            titleVisibility: .visible
-        ) {
-            Button("Eingabefeld in App öffnen") {
-                showOfferCodeRedemption = true
-                #if canImport(UIKit)
-                SKPaymentQueue.default().presentCodeRedemptionSheet()
-                #endif
-            }
-            Button("Im App Store einlösen") {
-                openAppStoreRedeem()
-            }
-            Button("Wie funktionieren Promo-Codes?", role: .none) {
-                showRedeemInfoAlert = true
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Löse einen von Apple bereitgestellten Aktions- oder Promo-Code für CalorControl Pro ein.")
-        }
-        .alert("Information zu Gutscheincodes", isPresented: $showRedeemInfoAlert) {
-            Button("Verstanden", role: .cancel) {}
-            Button("Im App Store öffnen") {
-                openAppStoreRedeem()
-            }
-        } message: {
-            Text("Entwickler können in App Store Connect bis zu 100 kostenlose Promo-Codes pro Version für Freunde, Familie und Tester generieren.\n\nDu kannst einen solchen Code entweder direkt hier über das iOS-Systemfenster oder im App Store (unter deinem Profil ➔ 'Code einlösen') eingeben.")
-        }
     }
     
-    private func redeemOfferCode() {
-        showRedeemOptionsDialog = true
-    }
-    
-    private func openAppStoreRedeem() {
-        if let url = URL(string: "https://apps.apple.com/redeem?ctx=offercodes&id=6828769525") {
-            #if canImport(UIKit)
-            UIApplication.shared.open(url)
-            #endif
-        }
+    private func presentOfferCodeSheet() {
+        showOfferCodeRedemption = true
+        #if canImport(UIKit)
+        SKPaymentQueue.default().presentCodeRedemptionSheet()
+        #endif
     }
 }

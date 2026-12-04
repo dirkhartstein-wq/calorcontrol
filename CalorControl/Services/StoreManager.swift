@@ -212,6 +212,32 @@ public final class StoreManager: ObservableObject {
         }
     }
     
+    /// Zählt erfolgreiche Hardware-Aktionen und bittet nach >= 5 Aktionen einmalig pro App-Version
+    /// über das native StoreKit-Fenster um eine App-Store-Bewertung.
+    public func recordSuccessfulActionAndMaybeRequestReview() {
+        let countKey = "CalorControl_SuccessfulActionCount"
+        let versionKey = "CalorControl_LastReviewPromptVersion"
+        let newCount = UserDefaults.standard.integer(forKey: countKey) + 1
+        UserDefaults.standard.set(newCount, forKey: countKey)
+        
+        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let lastPromptVersion = UserDefaults.standard.string(forKey: versionKey)
+        guard newCount >= 5, lastPromptVersion != currentVersion else { return }
+        
+        UserDefaults.standard.set(currentVersion, forKey: versionKey)
+        #if canImport(UIKit)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            guard let windowScene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }) else {
+                return
+            }
+            SKStoreReviewController.requestReview(in: windowScene)
+            AppLogger.shared.log("STORE", "In-App-Bewertungsdialog für Version \(currentVersion) angefragt")
+        }
+        #endif
+    }
+    
     /// Erlaubt dir auf deinen Xcode-/Testgeräten das Umschalten zwischen "Basis (1 Thermostat gratis)" und "Pro (Unbegrenzt)"
     public func toggleDebugProStatus() {
         isProUnlocked.toggle()

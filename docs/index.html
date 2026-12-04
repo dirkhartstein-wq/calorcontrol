@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CalorControl – für Eqiva eQ-3 BLE | Datenschutz & Support</title>
+    <title>CalorControl – Eqiva eQ-3 BLE | Privacy &amp; Support</title>
     <style>
         :root {
             --primary: #ff6b00;
@@ -36,8 +36,33 @@
         header {
             background: linear-gradient(135deg, #ff7a00, #e64a19);
             color: white;
-            padding: 48px 20px;
+            padding: 40px 20px 52px 20px;
             text-align: center;
+            position: relative;
+        }
+        .lang-switch {
+            display: inline-flex;
+            background: rgba(0, 0, 0, 0.20);
+            border-radius: 999px;
+            padding: 4px;
+            margin-bottom: 16px;
+            gap: 4px;
+        }
+        .lang-switch button {
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.85);
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 6px 14px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .lang-switch button.active {
+            background: #ffffff;
+            color: #e64a19;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.18);
         }
         header h1 {
             margin: 0 0 8px 0;
@@ -46,7 +71,7 @@
         }
         header p {
             margin: 0;
-            opacity: 0.92;
+            opacity: 0.94;
             font-size: 1.05rem;
         }
         main {
@@ -101,66 +126,167 @@
         a:hover {
             text-decoration: underline;
         }
+        [data-lang="en"] { display: none; }
+        html[data-active-lang="en"] [data-lang="de"] { display: none; }
+        html[data-active-lang="en"] [data-lang="en"] { display: block; }
+        html[data-active-lang="en"] span[data-lang="en"] { display: inline; }
+        html[data-active-lang="de"] span[data-lang="de"] { display: inline; }
     </style>
 </head>
 <body>
 
 <header>
-    <h1>CalorControl – für Eqiva eQ-3 BLE</h1>
-    <p>Smarte Bluetooth-Steuerung für iPhone &amp; iPad • Datenschutzerklärung &amp; App-Support</p>
+    <div class="lang-switch" role="group" aria-label="Language">
+        <button id="btn-de" type="button" class="active" onclick="setLang('de')">🇩🇪 Deutsch</button>
+        <button id="btn-en" type="button" onclick="setLang('en')">🇬🇧 English</button>
+    </div>
+
+    <h1 data-lang="de">CalorControl – für Eqiva eQ-3 BLE</h1>
+    <p data-lang="de">Smarte Bluetooth-Steuerung für iPhone &amp; iPad • Datenschutzerklärung &amp; App-Support</p>
+
+    <h1 data-lang="en">CalorControl – Eqiva eQ-3 Heating</h1>
+    <p data-lang="en">Smart Bluetooth Radiator Control for iPhone &amp; iPad • Privacy Policy &amp; App Support</p>
 </header>
 
 <main>
-    <section class="card">
-        <span class="badge">✓ 100 % Datenschutz – Keine Datenerhebung</span>
-        <h2>Datenschutzerklärung (Privacy Policy)</h2>
-        <p>Der Schutz Ihrer persönlichen Daten hat für uns höchste Priorität. Die App <strong>CalorControl – für Eqiva eQ-3 BLE</strong> wurde nach dem Prinzip der maximalen Datensparsamkeit entwickelt.</p>
+    <!-- GERMAN CONTENT -->
+    <div data-lang="de">
+        <section class="card">
+            <span class="badge">✓ 100 % Datenschutz – Keine Datenerhebung</span>
+            <h2>Datenschutzerklärung (Privacy Policy)</h2>
+            <p>Der Schutz Ihrer persönlichen Daten hat für uns höchste Priorität. Die App <strong>CalorControl – für Eqiva eQ-3 BLE</strong> wurde nach dem Prinzip der maximalen Datensparsamkeit entwickelt.</p>
 
-        <h3>1. Keine Erhebung personenbezogener Daten</h3>
-        <p>Die App erhebt, speichert, überträgt oder verkauft <strong>keinerlei personenbezogene Daten</strong>, Nutzungsstatistiken, Standortdaten oder Diagnosedaten an uns oder an Dritte. Es sind keine Analyse-, Werbe- oder Tracking-SDKs integriert.</p>
+            <h3>1. Keine Erhebung personenbezogener Daten</h3>
+            <p>Die App erhebt, speichert, überträgt oder verkauft <strong>keinerlei personenbezogene Daten</strong>, Nutzungsstatistiken, Standortdaten oder Diagnosedaten an uns oder an Dritte. Es sind keine Analyse-, Werbe- oder Tracking-SDKs integriert.</p>
 
-        <h3>2. Lokale Bluetooth-Kommunikation (BLE)</h3>
-        <p>Die App nutzt Bluetooth Low Energy (BLE) ausschließlich zur direkten, lokalen Kommunikation zwischen Ihrem iPhone/iPad und Ihren Bluetooth-Heizkörperthermostaten (z. B. eQ-3 / Eqiva CC-RT-BLE). Sämtliche Steuerbefehle (Temperaturen, Modi, Wochenprogramme) verbleiben ausschließlich in Ihrem lokalen Umfeld.</p>
+            <h3>2. Lokale Bluetooth-Kommunikation (BLE)</h3>
+            <p>Die App nutzt Bluetooth Low Energy (BLE) ausschließlich zur direkten, lokalen Kommunikation zwischen Ihrem iPhone/iPad und Ihren Bluetooth-Heizkörperthermostaten (eQ-3 / Eqiva CC-RT-BLE). Sämtliche Steuerbefehle (Temperaturen, Modi, 7-Tage-Wochenprogramme) verbleiben ausschließlich lokal und bleiben offline verfügbar.</p>
 
-        <h3>3. Lokale Speicherung, iCloud-Synchronisation &amp; Direktübertragung</h3>
-        <ul>
-            <li><strong>Lokale Speicherung:</strong> Ihre Raumbezeichnungen, Thermostat-Zuordnungen und Heizprogramme werden lokal auf Ihrem Endgerät sowie im geschützten iOS-Schlüsselbund (Keychain) gespeichert.</li>
-            <li><strong>iCloud-Sicherung (optional):</strong> Wenn Sie die Sicherungsfunktion nutzen, werden Ihre Backup-Dateien ausschließlich in Ihrem persönlichen Apple-iCloud-Konto abgelegt. Wir als Entwickler haben zu keinem Zeitpunkt Zugriff auf Ihre iCloud-Daten.</li>
-            <li><strong>Lokales Netzwerk (Peer-to-Peer Sync):</strong> Die optionale Direktübertragung zwischen Ihrem iPhone und iPad nutzt Apples <em>MultipeerConnectivity</em> im lokalen WLAN/Bluetooth. Dabei verlassen keine Daten Ihr Heimnetzwerk.</li>
-        </ul>
+            <h3>3. Lokale Speicherung, iCloud-Synchronisation &amp; Direktübertragung</h3>
+            <ul>
+                <li><strong>Lokale Speicherung:</strong> Ihre Raumbezeichnungen, Thermostat-Zuordnungen, letzten Online-Zustände und 7-Tage-Heizprogramme werden lokal auf Ihrem Endgerät sowie im geschützten iOS-Schlüsselbund (Keychain) gespeichert.</li>
+                <li><strong>iCloud-Sicherung (optional):</strong> Wenn Sie die Sicherungsfunktion nutzen, werden Ihre Backup-Dateien sowie Design-Einstellungen ausschließlich in Ihrem persönlichen Apple-iCloud-Konto abgelegt. Wir als Entwickler haben zu keinem Zeitpunkt Zugriff auf Ihre iCloud-Daten.</li>
+                <li><strong>Lokales Netzwerk (Peer-to-Peer Sync):</strong> Die optionale Direktübertragung zwischen Ihrem iPhone und iPad nutzt Apples <em>MultipeerConnectivity</em> im lokalen WLAN/Bluetooth. Dabei verlassen keine Daten Ihr Heimnetzwerk.</li>
+            </ul>
 
-        <h3>4. Ihre Rechte &amp; Datenlöschung</h3>
-        <p>Da sämtliche Konfigurationsdaten ausschließlich auf Ihrem Gerät bzw. in Ihrer eigenen iCloud gespeichert werden, haben Sie jederzeit die volle Kontrolle. Sie können einzelne Geräte oder Sicherungen direkt in der App löschen oder durch Deinstallation der App entfernen.</p>
-    </section>
+            <h3>4. Ihre Rechte &amp; Datenlöschung</h3>
+            <p>Da sämtliche Konfigurationsdaten ausschließlich auf Ihrem Gerät bzw. in Ihrer eigenen iCloud gespeichert werden, haben Sie jederzeit die volle Kontrolle. Sie können einzelne Geräte oder Sicherungen direkt in der App löschen oder durch Deinstallation der App entfernen.</p>
+        </section>
 
-    <section class="card">
-        <h2>Unterstützte Geräte &amp; Systemübersicht</h2>
-        <ul>
-            <li><strong>Heizkörperthermostate:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Modell N &amp; baugleiche eQ-3 BLE-Serien inkl. PIN-Pairing).</li>
-            <li><strong>iPhone (ab iOS 16):</strong> Kompakte Geräte (iPhone SE, iPhone 12/13 mini, iPhone 11, XR/XS) sowie alle aktuellen Modelle (iPhone 12 bis iPhone 17, Plus, Pro &amp; Pro Max).</li>
-            <li><strong>iPad (ab iPadOS 16):</strong> Angepasstes Mehrspalten-Layout für iPad mini (5.–7. Gen), iPad, iPad Air sowie 3-Spalten-Dashboard für iPad Pro 11" und iPad Pro 12,9" / 13" (inkl. Split View, Slide Over &amp; Stage Manager).</li>
-            <li><strong>Mac:</strong> Nativ ausführbar auf Macs mit Apple Silicon (M1 / M2 / M3 / M4).</li>
-        </ul>
-    </section>
+        <section class="card">
+            <h2>Unterstützte Geräte &amp; Systemübersicht</h2>
+            <ul>
+                <li><strong>Heizkörperthermostate:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Modell N &amp; baugleiche eQ-3 BLE-Serien inkl. PIN-Pairing).</li>
+                <li><strong>iPhone (ab iOS 16):</strong> Alle kompakten Modelle (iPhone SE, mini, XR/XS) sowie aktuelle iPhones inklusive Dynamic Island &amp; iPhone-Duo-Layouts.</li>
+                <li><strong>iPad (ab iPadOS 16):</strong> Angepasstes Mehrspalten-Layout für iPad mini, iPad, iPad Air und iPad Pro 11" / 13" (inkl. Split View &amp; Stage Manager).</li>
+                <li><strong>Mac:</strong> Nativ ausführbar auf Macs mit Apple Silicon (M1 / M2 / M3 / M4).</li>
+            </ul>
+        </section>
 
-    <section class="card">
-        <h2>Lizenzmodell &amp; CalorControl Pro (In-App-Kauf)</h2>
-        <p>Die Nutzung von <strong>CalorControl</strong> inklusive aller Steuerungs- und Zeitplanfunktionen ist für das <strong>1. Thermostat dauerhaft kostenlos</strong>. Für Haushalte mit <strong>2 oder mehr Thermostaten</strong> kann über einen einmaligen In-App-Kauf (<strong>CalorControl Pro – 3,99 € Einmalkauf</strong>, kein Abonnement) die unbegrenzte Geräteanzahl auf allen mit Ihrer Apple-ID verknüpften Geräten (iPhone, iPad &amp; Mac) freigeschaltet werden. Die Kaufabwicklung erfolgt ausschließlich und anonymisiert über den offiziellen Apple App Store (StoreKit).</p>
-    </section>
+        <section class="card">
+            <h2>Lizenzmodell &amp; CalorControl Pro (In-App-Kauf)</h2>
+            <p>Die Nutzung von <strong>CalorControl</strong> inklusive aller Steuerungs- und Zeitplanfunktionen ist für das <strong>1. Thermostat dauerhaft kostenlos</strong>. Für Haushalte mit <strong>2 oder mehr Thermostaten</strong> schaltet ein einmaliger In-App-Kauf (<strong>CalorControl Pro – 3,99 € Einmalkauf</strong>, kein Abonnement) unbegrenzt viele Geräte frei – <strong>inklusive Apple-Familienfreigabe</strong> für bis zu 6 Personen in Ihrem Haushalt. Die Kaufabwicklung erfolgt ausschließlich über den offiziellen Apple App Store (StoreKit).</p>
+        </section>
 
-    <section class="card">
-        <h2>Support &amp; Kontakt (Impressum)</h2>
-        <p>Bei Fragen zur App, Funktionswünschen oder Problemen bei der Kopplung Ihrer Thermostate erreichen Sie den Support jederzeit per E-Mail (oder direkt aus der App über den Button <em>„Support kontaktieren“</em> inklusive Diagnoselog):</p>
-        <p>
-            <strong>Verantwortlich:</strong> Dirk Hartstein<br>
-            <strong>Support-E-Mail:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
-        </p>
-    </section>
+        <section class="card" id="support-de">
+            <h2>Support &amp; Kontakt (Impressum)</h2>
+            <p>Bei Fragen zur App, Funktionswünschen oder Problemen bei der Kopplung Ihrer Thermostate erreichen Sie den Support jederzeit per E-Mail (oder direkt aus der App über <em>„Support kontaktieren“</em> inklusive Diagnoselog):</p>
+            <p>
+                <strong>Verantwortlich:</strong> Dirk Hartstein<br>
+                <strong>Support-E-Mail:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
+            </p>
+        </section>
 
-    <div class="disclaimer">
-        Stand: Oktober 2026 • Hinweis: <strong>CalorControl</strong> ist eine unabhängige Drittanbieter-App und steht in keiner wirtschaftlichen oder organisatorischen Verbindung zur eQ-3 AG oder der Marke Eqiva. Alle genannten Markennamen dienen ausschließlich der Beschreibung der Gerätekompatibilität.
+        <div class="disclaimer">
+            Stand: Dezember 2026 • Hinweis: <strong>CalorControl</strong> ist eine unabhängige Drittanbieter-App und steht in keiner wirtschaftlichen oder organisatorischen Verbindung zur eQ-3 AG oder der Marke Eqiva. Alle genannten Markennamen dienen ausschließlich der Beschreibung der Gerätekompatibilität.
+        </div>
+    </div>
+
+    <!-- ENGLISH CONTENT -->
+    <div data-lang="en">
+        <section class="card">
+            <span class="badge">✓ 100% Privacy – Zero Data Collection</span>
+            <h2>Privacy Policy</h2>
+            <p>Protecting your privacy is our highest priority. <strong>CalorControl – Eqiva eQ-3 Heating</strong> was built on the principle of strict data minimization.</p>
+
+            <h3>1. No Personal Data Collection</h3>
+            <p>The app does <strong>not collect, store, transmit, or sell any personal data</strong>, usage analytics, location data, or diagnostics to us or third parties. There are no analytics, advertising, or tracking SDKs integrated.</p>
+
+            <h3>2. Local Bluetooth Communication (BLE)</h3>
+            <p>The app uses Bluetooth Low Energy (BLE) exclusively for direct, local communication between your iPhone/iPad and your Bluetooth radiator thermostats (eQ-3 / Eqiva CC-RT-BLE). All heating commands (temperatures, modes, 7-day weekly schedules) stay completely local and remain accessible offline.</p>
+
+            <h3>3. Local Storage, iCloud Sync &amp; Direct Transfer</h3>
+            <ul>
+                <li><strong>Local Storage:</strong> Room names, thermostat pairings, last online states, and 7-day heating schedules are stored locally on your device and inside the encrypted iOS Keychain.</li>
+                <li><strong>iCloud Backup (Optional):</strong> When using backup &amp; sync, your backup files and appearance settings are stored exclusively in your private Apple iCloud account. As developers, we never have access to your iCloud data.</li>
+                <li><strong>Local Network (Peer-to-Peer Sync):</strong> Optional direct transfer between your iPhone and iPad uses Apple <em>MultipeerConnectivity</em> over local Wi-Fi/Bluetooth. No data leaves your home network.</li>
+            </ul>
+
+            <h3>4. Your Rights &amp; Data Deletion</h3>
+            <p>Since all configuration data is stored solely on your own devices and your personal iCloud, you are always in complete control. You can delete individual thermostats or backups directly in the app or remove all data by uninstalling the app.</p>
+        </section>
+
+        <section class="card">
+            <h2>Supported Devices &amp; System Requirements</h2>
+            <ul>
+                <li><strong>Radiator Thermostats:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Model N &amp; compatible eQ-3 BLE series including PIN pairing).</li>
+                <li><strong>iPhone (iOS 16+):</strong> All compact and modern iPhone models including Dynamic Island &amp; iPhone Duo layouts.</li>
+                <li><strong>iPad (iPadOS 16+):</strong> Responsive multi-column layout for iPad mini, iPad, iPad Air, and iPad Pro 11" / 13" (including Split View &amp; Stage Manager).</li>
+                <li><strong>Mac:</strong> Runs natively on Apple Silicon Macs (M1 / M2 / M3 / M4).</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>Licensing &amp; CalorControl Pro (In-App Purchase)</h2>
+            <p><strong>CalorControl</strong> including all heating and scheduling features is <strong>free forever for your 1st thermostat</strong>. For households with <strong>2 or more thermostats</strong>, a one-time In-App Purchase (<strong>CalorControl Pro</strong>, no subscription) unlocks unlimited thermostats – <strong>including Apple Family Sharing</strong> for up to 6 household members. All purchases are processed securely through the official Apple App Store (StoreKit).</p>
+        </section>
+
+        <section class="card" id="support-en">
+            <h2>Support &amp; Contact</h2>
+            <p>For questions, feature requests, or help pairing your thermostats, reach out via email at any time (or directly from within the app via <em>“Contact Support”</em> including optional diagnostic logs):</p>
+            <p>
+                <strong>Developer:</strong> Dirk Hartstein<br>
+                <strong>Support Email:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
+            </p>
+        </section>
+
+        <div class="disclaimer">
+            Updated: December 2026 • Note: <strong>CalorControl</strong> is an independent third-party app and is not affiliated with eQ-3 AG or the Eqiva brand. All trademarks are used solely to describe hardware compatibility.
+        </div>
     </div>
 </main>
+
+<div id="support" style="position: relative; top: -20px;"></div>
+
+<script>
+    function setLang(lang) {
+        if (lang !== 'de' && lang !== 'en') lang = 'de';
+        document.documentElement.setAttribute('data-active-lang', lang);
+        document.documentElement.setAttribute('lang', lang);
+        document.getElementById('btn-de').classList.toggle('active', lang === 'de');
+        document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+        document.title = lang === 'en'
+            ? 'CalorControl – Eqiva eQ-3 Heating | Privacy & Support'
+            : 'CalorControl – für Eqiva eQ-3 BLE | Datenschutz & Support';
+        try { localStorage.setItem('cc_lang', lang); } catch (e) {}
+    }
+
+    (function initLang() {
+        var params = new URLSearchParams(window.location.search);
+        var urlLang = params.get('lang');
+        var saved = null;
+        try { saved = localStorage.getItem('cc_lang'); } catch (e) {}
+        var navLang = (navigator.language || 'de').toLowerCase().startsWith('en') ? 'en' : 'de';
+        var initial = urlLang || saved || navLang;
+        setLang(initial);
+
+        if (window.location.hash === '#support') {
+            var targetId = initial === 'en' ? 'support-en' : 'support-de';
+            var el = document.getElementById(targetId);
+            if (el) el.scrollIntoView();
+        }
+    })();
+</script>
 
 </body>
 </html>
