@@ -10,7 +10,7 @@ public struct ThermostatAppEntity: AppEntity {
     public var name: String
     
     public var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)")
+        DisplayRepresentation(stringLiteral: name)
     }
     
     public init(id: String, name: String) {
@@ -19,11 +19,11 @@ public struct ThermostatAppEntity: AppEntity {
     }
 }
 
-public struct ThermostatEntityQuery: EntityStringQuery {
+public struct ThermostatEntityQuery: EnumerableEntityQuery, EntityStringQuery {
     public init() {}
     
     @MainActor
-    private func allEntities() -> [ThermostatAppEntity] {
+    private func loadAllEntities() -> [ThermostatAppEntity] {
         let manager = ThermostatManager.shared
         if !manager.discoveredDevices.isEmpty {
             return manager.discoveredDevices.map {
@@ -36,22 +36,42 @@ public struct ThermostatEntityQuery: EntityStringQuery {
     }
     
     @MainActor
+    public func allEntities() async throws -> [ThermostatAppEntity] {
+        loadAllEntities()
+    }
+    
+    @MainActor
     public func entities(for identifiers: [String]) async throws -> [ThermostatAppEntity] {
-        let all = allEntities()
+        let all = loadAllEntities()
         return identifiers.compactMap { id in all.first(where: { $0.id == id }) }
     }
     
     @MainActor
     public func entities(matching string: String) async throws -> [ThermostatAppEntity] {
-        let query = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let all = allEntities()
-        guard !query.isEmpty else { return all }
-        return all.filter { $0.name.lowercased().contains(query) }
+        let all = loadAllEntities()
+        let normalizedQuery = Self.normalize(string)
+        guard !normalizedQuery.isEmpty else { return all }
+        let matches = all.filter { entity in
+            let normalizedName = Self.normalize(entity.name)
+            return normalizedName.contains(normalizedQuery) || normalizedQuery.contains(normalizedName)
+        }
+        return matches
     }
     
     @MainActor
     public func suggestedEntities() async throws -> [ThermostatAppEntity] {
-        allEntities()
+        loadAllEntities()
+    }
+
+    private static func normalize(_ text: String) -> String {
+        let folded = text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .replacingOccurrences(of: "ae", with: "a")
+            .replacingOccurrences(of: "oe", with: "o")
+            .replacingOccurrences(of: "ue", with: "u")
+            .replacingOccurrences(of: "ß", with: "ss")
+        let cleaned = folded.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || CharacterSet.whitespaces.contains($0) }
+        return String(String.UnicodeScalarView(cleaned)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
