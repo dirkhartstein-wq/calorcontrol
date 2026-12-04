@@ -1861,12 +1861,12 @@
         }
       }
     },
-    "Alle registrierten Siri-Sprachbefehle für CalorControl in der Kurzbefehle-App anzeigen.": {
+    "Alle registrierten Siri-Sprachbefehle für CalorControl anzeigen. Tipp: In der Kurzbefehle-App kannst du eigene Ein-Satz-Befehle für feste Räume & Temperaturen anlegen (z. B. „Wohnzimmer auf 21 Grad“).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View all registered Siri voice commands for CalorControl in the Shortcuts app."
+            "value": "View all registered Siri voice commands for CalorControl. Tip: In the Shortcuts app you can create custom one-phrase shortcuts for specific rooms & temperatures (e.g. \"Living Room to 21 degrees\")."
           }
         }
       }

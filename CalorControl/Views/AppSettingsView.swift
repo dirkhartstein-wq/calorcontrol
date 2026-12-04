@@ -61,7 +61,7 @@ public struct AppSettingsView: View {
                 }
                 
                 // MARK: - Siri & Kurzbefehle
-                Section(header: Text("Siri & Kurzbefehle"), footer: Text("Alle registrierten Siri-Sprachbefehle für CalorControl in der Kurzbefehle-App anzeigen.")) {
+                Section(header: Text("Siri & Kurzbefehle"), footer: Text("Alle registrierten Siri-Sprachbefehle für CalorControl anzeigen. Tipp: In der Kurzbefehle-App kannst du eigene Ein-Satz-Befehle für feste Räume & Temperaturen anlegen (z. B. „Wohnzimmer auf 21 Grad“).")) {
                     ShortcutsLink()
                 }
                 
