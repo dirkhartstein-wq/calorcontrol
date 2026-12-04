@@ -222,6 +222,7 @@ public final class StoreManager: ObservableObject {
         
         let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let lastPromptVersion = UserDefaults.standard.string(forKey: versionKey)
+        AppLogger.shared.log("STORE", "Aktion \(newCount)/5 für Bewertungs-Hinweis (Version \(currentVersion))")
         guard newCount >= 5, lastPromptVersion != currentVersion else { return }
         
         UserDefaults.standard.set(currentVersion, forKey: versionKey)
@@ -232,8 +233,8 @@ public final class StoreManager: ObservableObject {
                 .first(where: { $0.activationState == .foregroundActive }) else {
                 return
             }
-            SKStoreReviewController.requestReview(in: windowScene)
-            AppLogger.shared.log("STORE", "In-App-Bewertungsdialog für Version \(currentVersion) angefragt")
+            AppStore.requestReview(in: windowScene)
+            AppLogger.shared.log("STORE", "In-App-Bewertungsdialog für Version \(currentVersion) angefragt (iOS zeigt ihn nur bei App-Store-Downloads an)")
         }
         #endif
     }
@@ -242,6 +243,8 @@ public final class StoreManager: ObservableObject {
     public func toggleDebugProStatus() {
         isProUnlocked.toggle()
         UserDefaults.standard.set(isProUnlocked, forKey: "DebugOverrideProStatus")
+        UserDefaults.standard.set(0, forKey: "CalorControl_SuccessfulActionCount")
+        UserDefaults.standard.removeObject(forKey: "CalorControl_LastReviewPromptVersion")
         if isProUnlocked {
             unlockProPersistently()
         }

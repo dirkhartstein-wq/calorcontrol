@@ -103,6 +103,21 @@ public struct AppSettingsView: View {
                         Text("100% lokal & privat")
                             .foregroundColor(.secondary)
                     }
+                    
+                    if let reviewURL = URL(string: "https://apps.apple.com/app/id6828769525?action=write-review") {
+                        Link(destination: reviewURL) {
+                            HStack {
+                                Image(systemName: "star.fill")
+                                    .foregroundColor(.orange)
+                                Text("Im App Store bewerten")
+                                    .foregroundColor(.primary)
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
                 }
             }
             .navigationTitle("Einstellungen")

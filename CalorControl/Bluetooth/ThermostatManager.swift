@@ -1193,6 +1193,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         statusMessage = "Komfort-Temperatur..."
         sendBytes([0x43])
         schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
     }
     
     /// Eco-Temperatur aktivieren (0x44)
@@ -1204,6 +1205,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         statusMessage = "Eco-Temperatur..."
         sendBytes([0x44])
         schedulePostCommandQueries()
+        Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
     }
     
     /// Kindersicherung ein-/ausschalten

@@ -1600,6 +1600,16 @@
           }
         }
       }
+    },
+    "Im App Store bewerten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate on the App Store"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
