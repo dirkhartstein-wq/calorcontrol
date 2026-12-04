@@ -1790,6 +1790,66 @@
           }
         }
       }
+    },
+    "Heizungsstatus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heating Status"
+          }
+        }
+      }
+    },
+    "Zeigt die zuletzt gespeicherte Solltemperatur, Ventilstellung und den Modus deiner Thermostate.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the last saved target temperature, valve position, and mode of your thermostats."
+          }
+        }
+      }
+    },
+    "App öffnen zum Verbinden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open app to connect"
+          }
+        }
+      }
+    },
+    "App öffnen zum Sync": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open app to sync"
+          }
+        }
+      }
+    },
+    "Ventil: %lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valve: %lld%%"
+          }
+        }
+      }
+    },
+    "Thermostate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thermostats"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

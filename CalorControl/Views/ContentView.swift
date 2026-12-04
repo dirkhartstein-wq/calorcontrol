@@ -2,7 +2,7 @@ import SwiftUI
 import CoreBluetooth
 
 public struct ContentView: View {
-    @StateObject private var manager = ThermostatManager()
+    @ObservedObject private var manager = ThermostatManager.shared
     @StateObject private var store = StoreManager.shared
     @ObservedObject private var settingsManager = AppSettingsManager.shared
     @Environment(\.horizontalSizeClass) var horizontalSizeClass

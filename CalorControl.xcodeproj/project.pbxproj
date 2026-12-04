@@ -29,7 +29,36 @@
 		11000020 /* ScheduleTemplateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000023 /* ScheduleTemplateView.swift */; };
 		11000021 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000024 /* AppSettingsView.swift */; };
 		11000022 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 22000025 /* Localizable.xcstrings */; };
+		11000023 /* CalorControlIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000026 /* CalorControlIntents.swift */; };
+		11000024 /* CalorControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000027 /* CalorControlWidgets.swift */; };
+		11000025 /* Thermostat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000002 /* Thermostat.swift */; };
+		11000026 /* CalorControlWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22000028 /* CalorControlWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		11000027 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 22000025 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 88000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 55000002;
+			remoteInfo = CalorControlWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CC000001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				11000026 /* CalorControlWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		22000001 /* CalorControlApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalorControlApp.swift; sourceTree = "<group>"; };
@@ -57,10 +86,22 @@
 		22000023 /* ScheduleTemplateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleTemplateView.swift; sourceTree = "<group>"; };
 		22000024 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
 		22000025 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		22000026 /* CalorControlIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalorControlIntents.swift; sourceTree = "<group>"; };
+		22000027 /* CalorControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalorControlWidgets.swift; sourceTree = "<group>"; };
+		22000028 /* CalorControlWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CalorControlWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		22000029 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		22000030 /* CalorControlWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalorControlWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		33000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		33000002 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -74,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				44000002 /* CalorControl */,
+				44000009 /* CalorControlWidgets */,
 				44000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -135,8 +177,19 @@
 			isa = PBXGroup;
 			children = (
 				22000008 /* CalorControl.app */,
+				22000028 /* CalorControlWidgets.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		44000009 /* CalorControlWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				22000027 /* CalorControlWidgets.swift */,
+				22000029 /* Info.plist */,
+				22000030 /* CalorControlWidgets.entitlements */,
+			);
+			path = CalorControlWidgets;
 			sourceTree = "<group>";
 		};
 		44000007 /* Logging */ = {
@@ -153,6 +206,7 @@
 				22000013 /* BackupManager.swift */,
 				22000015 /* MultipeerSyncManager.swift */,
 				22000017 /* StoreManager.swift */,
+				22000026 /* CalorControlIntents.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -168,15 +222,34 @@
 				33000001 /* Frameworks */,
 				77000001 /* Sources */,
 				77000002 /* Resources */,
+				CC000001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BB000001 /* PBXTargetDependency */,
 			);
 			name = CalorControl;
 			productName = CalorControl;
 			productReference = 22000008 /* CalorControl.app */;
 			productType = "com.apple.product-type.application";
+		};
+		55000002 /* CalorControlWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 66000003 /* Build configuration list for PBXNativeTarget "CalorControlWidgets" */;
+			buildPhases = (
+				33000002 /* Frameworks */,
+				77000003 /* Sources */,
+				77000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CalorControlWidgets;
+			productName = CalorControlWidgets;
+			productReference = 22000028 /* CalorControlWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -198,6 +271,11 @@
 							};
 						};
 					};
+					55000002 = {
+						CreatedOnToolsVersion = 15.0;
+						DevelopmentTeam = 4P3Y84ZV4F;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 66000001 /* Build configuration list for PBXProject "CalorControl" */;
@@ -215,6 +293,7 @@
 			projectRoot = "";
 			targets = (
 				55000001 /* CalorControl */,
+				55000002 /* CalorControlWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -227,6 +306,14 @@
 				11000006 /* Assets.xcassets in Resources */,
 				11000009 /* PrivacyInfo.xcprivacy in Resources */,
 				11000022 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		77000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11000027 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -277,10 +364,28 @@
 				11000019 /* ThermostatCardView.swift in Sources */,
 				11000020 /* ScheduleTemplateView.swift in Sources */,
 				11000021 /* AppSettingsView.swift in Sources */,
+				11000023 /* CalorControlIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		77000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11000024 /* CalorControlWidgets.swift in Sources */,
+				11000025 /* Thermostat.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BB000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 55000002 /* CalorControlWidgets */;
+			targetProxy = AA000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		99000001 /* Debug */ = {
@@ -395,7 +500,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -406,7 +511,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -423,7 +528,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -434,9 +539,61 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		99000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 28;
+				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
+				GENERATE_INFOPLIST_KEY = NO;
+				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		99000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 28;
+				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
+				GENERATE_INFOPLIST_KEY = NO;
+				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -460,6 +617,15 @@
 			buildConfigurations = (
 				99000003 /* Debug */,
 				99000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		66000003 /* Build configuration list for PBXNativeTarget "CalorControlWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				99000005 /* Debug */,
+				99000006 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

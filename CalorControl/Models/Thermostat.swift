@@ -274,3 +274,58 @@ public struct Thermostat: Identifiable, Codable, Equatable {
         propagateSyncedSchedulesToDefaultDays()
     }
 }
+
+/// Kompakter Snapshot für Homescreen- & Sperrbildschirm-Widgets über die gemeinsame App Group
+public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
+    public let id: UUID
+    public var name: String
+    public var temperature: Double
+    public var valvePosition: Int
+    public var modeLabel: String
+    public var isBoost: Bool
+    public var isHoliday: Bool
+    public var isLowBattery: Bool
+    public var lastUpdated: Date?
+    
+    public init(
+        id: UUID,
+        name: String,
+        temperature: Double,
+        valvePosition: Int,
+        modeLabel: String,
+        isBoost: Bool = false,
+        isHoliday: Bool = false,
+        isLowBattery: Bool = false,
+        lastUpdated: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.temperature = temperature
+        self.valvePosition = valvePosition
+        self.modeLabel = modeLabel
+        self.isBoost = isBoost
+        self.isHoliday = isHoliday
+        self.isLowBattery = isLowBattery
+        self.lastUpdated = lastUpdated
+    }
+}
+
+public enum WidgetSnapshotStore {
+    public static let appGroupId = "group.de.smart.CalorControl"
+    public static let storageKey = "CalorControl_WidgetSnapshots_v1"
+    
+    public static func save(_ snapshots: [WidgetThermostatSnapshot]) {
+        guard let defaults = UserDefaults(suiteName: appGroupId),
+              let data = try? JSONEncoder().encode(snapshots) else { return }
+        defaults.set(data, forKey: storageKey)
+    }
+    
+    public static func load() -> [WidgetThermostatSnapshot] {
+        guard let defaults = UserDefaults(suiteName: appGroupId),
+              let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([WidgetThermostatSnapshot].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+}

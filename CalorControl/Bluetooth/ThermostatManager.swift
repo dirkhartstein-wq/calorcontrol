@@ -5,6 +5,9 @@ import Security
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 /// Persistiert Daten im iOS-Schlüsselbund (Keychain), sodass sie App-Updates und
 /// sogar ein Löschen & Neuinstallieren der App überleben!
@@ -158,6 +161,7 @@ public enum HeatingScene: String, CaseIterable, Identifiable {
 
 /// Verwaltet die CoreBluetooth-Verbindung und das eQ-3 / Calor BT Protokoll
 public class ThermostatManager: NSObject, ObservableObject {
+    public static let shared = ThermostatManager()
     
     // Bekannte Service-UUIDs (Variante 1 und 2)
     public static let serviceUUID1 = CBUUID(string: "3e135142-652f-90b2-9d92-d3e502e3b33a")
@@ -370,6 +374,7 @@ public class ThermostatManager: NSObject, ObservableObject {
         
         self.discoveredDevices = loaded
         sortDevices()
+        publishWidgetSnapshots()
     }
     
     // MARK: - Duale Persistenz (Keychain + UserDefaults)
@@ -494,6 +499,32 @@ public class ThermostatManager: NSObject, ObservableObject {
             dict[current.id.uuidString] = encoded
             saveSavedStates(dict)
         }
+        publishWidgetSnapshots()
+    }
+    
+    /// Veröffentlicht den letzten bekannten Status aller Thermostate in die App Group für WidgetKit
+    public func publishWidgetSnapshots() {
+        let snapshots: [WidgetThermostatSnapshot] = discoveredDevices.map { dev in
+            let saved = loadSavedState(for: dev.id)
+            let temp = dev.lastTemperature ?? saved?.targetTemperature ?? 20.0
+            let valve = dev.effectiveValvePosition
+            let mode = dev.modeDescription ?? (saved?.isHoliday == true ? "Urlaub" : (saved?.isBoost == true ? "Boost" : (saved?.isManual == false ? "Auto" : "Manuell")))
+            return WidgetThermostatSnapshot(
+                id: dev.id,
+                name: dev.displayName,
+                temperature: temp,
+                valvePosition: valve,
+                modeLabel: mode,
+                isBoost: dev.isBoost ?? saved?.isBoost ?? false,
+                isHoliday: dev.isHoliday ?? saved?.isHoliday ?? false,
+                isLowBattery: dev.isLowBattery ?? saved?.isLowBattery ?? false,
+                lastUpdated: saved?.lastUpdated ?? saved?.lastSyncedDate
+            )
+        }
+        WidgetSnapshotStore.save(snapshots)
+        #if canImport(WidgetKit)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
     
     public func loadSavedState(for id: UUID) -> Thermostat? {
@@ -1402,6 +1433,7 @@ public class ThermostatManager: NSObject, ObservableObject {
             if succeeded > 0 {
                 Task { @MainActor in StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview() }
             }
+            publishWidgetSnapshots()
             if centralManager.state == .poweredOn && !isConnected {
                 startScan()
             }
@@ -2024,6 +2056,42 @@ extension ThermostatManager: CBCentralManagerDelegate {
         AppLogger.shared.log("BLE", "Getrennt von \(displayName)\(errorSuffix)")
     }
     
+    /// Führt einen Befehl für Siri / Apple Kurzbefehle asynchron über CoreBluetooth aus
+    @MainActor
+    public func performIntentCommand(deviceId: UUID, action: @escaping (ThermostatManager) -> Void) async -> Bool {
+        // Warten, bis CoreBluetooth hochgefahren ist (max. 2s bei Kaltstart durch Siri)
+        for _ in 0..<10 {
+            if bluetoothState == .poweredOn { break }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        guard bluetoothState == .poweredOn else { return false }
+        
+        if isConnected && connectedPeripheral?.identifier == deviceId && commandCharacteristic != nil {
+            action(self)
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            return true
+        }
+        
+        if let dev = discoveredDevices.first(where: { $0.id == deviceId }) {
+            selectAndConnect(to: dev)
+        } else if let retrieved = centralManager.retrievePeripherals(withIdentifiers: [deviceId]).first {
+            connect(to: retrieved)
+        } else {
+            return false
+        }
+        
+        for _ in 0..<40 {
+            if isConnected && connectedPeripheral?.identifier == deviceId && commandCharacteristic != nil {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                action(self)
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                return true
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return false
+    }
+    
     private func resetSessionSyncState() {
         syncCompleteHideWorkItem?.cancel()
         syncCompleteHideWorkItem = nil
@@ -2203,6 +2271,7 @@ extension ThermostatManager: CBPeripheralDelegate {
                     self.discoveredDevices[idx].valvePosition = effectiveValve
                     self.discoveredDevices[idx].isLowBattery = isLowBattery
                 }
+                self.publishWidgetSnapshots()
                 
                 self.statusMessage = "Verbunden (\(String(format: "%.1f", targetTemp))°C, Ventil \(effectiveValve)%)"
             }
