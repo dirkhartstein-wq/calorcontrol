@@ -2530,6 +2530,36 @@
           }
         }
       }
+    },
+    "Widgets, Siri & Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets, Siri & Backup"
+          }
+        }
+      }
+    },
+    "Wie richte ich Homescreen-Widgets & Widget-Buttons ein?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do I set up Home Screen widgets & widget buttons?"
+          }
+        }
+      }
+    },
+    "1. Lange auf eine freie Stelle auf dem Homescreen tippen, oben auf „+“ (bzw. „Bearbeiten → Widget hinzufügen“) tippen und nach „CalorControl“ suchen.\n2. Kleines Widget (1 Raum) oder mittleres Widget (bis zu 4 Räume) auswählen und hinzufügen.\n\nInteraktive Buttons (ab iOS 17):\n• Kleines Widget: „–“ (−0,5 °C), 🔥 (Boost ein/aus) und „+“ (+0,5 °C) direkt unter der Temperatur.\n• Mittleres Widget: „–“ und „+“ (±0,5 °C) rechts unter jeder Raum-Temperatur.\n\nBeim Tippen aktualisiert das Widget den Wert sofort und öffnet kurz CalorControl, damit der Bluetooth-Befehl im Hauptprozess zuverlässig ans Thermostat gesendet wird.\n\nTipp nach einem App-Update: Falls neue Buttons nicht sofort erscheinen, das Widget einmal kurz entfernen und neu hinzufügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Touch and hold an empty area on your Home Screen, tap “+” (or “Edit → Add Widget”), and search for “CalorControl”.\n2. Choose the Small widget (1 room) or Medium widget (up to 4 rooms) and add it.\n\nInteractive buttons (iOS 17+):\n• Small widget: “–” (−0.5 °C), 🔥 (toggle Boost), and “+” (+0.5 °C) right below the temperature.\n• Medium widget: “–” and “+” (±0.5 °C) below each room's temperature.\n\nWhen tapped, the widget updates immediately and briefly opens CalorControl so the Bluetooth command can be sent reliably to the thermostat from the main app process.\n\nTip after an app update: If new buttons do not appear right away, briefly remove the widget and add it again."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

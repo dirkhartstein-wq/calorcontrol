@@ -41,6 +41,13 @@ public struct FAQView: View {
     
     private let usageItems: [FAQItem] = [
         FAQItem(
+            id: "widgets",
+            icon: "square.grid.2x2.fill",
+            color: .indigo,
+            questionKey: "Wie richte ich Homescreen-Widgets & Widget-Buttons ein?",
+            answerKey: "1. Lange auf eine freie Stelle auf dem Homescreen tippen, oben auf „+“ (bzw. „Bearbeiten → Widget hinzufügen“) tippen und nach „CalorControl“ suchen.\n2. Kleines Widget (1 Raum) oder mittleres Widget (bis zu 4 Räume) auswählen und hinzufügen.\n\nInteraktive Buttons (ab iOS 17):\n• Kleines Widget: „–“ (−0,5 °C), 🔥 (Boost ein/aus) und „+“ (+0,5 °C) direkt unter der Temperatur.\n• Mittleres Widget: „–“ und „+“ (±0,5 °C) rechts unter jeder Raum-Temperatur.\n\nBeim Tippen aktualisiert das Widget den Wert sofort und öffnet kurz CalorControl, damit der Bluetooth-Befehl im Hauptprozess zuverlässig ans Thermostat gesendet wird.\n\nTipp nach einem App-Update: Falls neue Buttons nicht sofort erscheinen, das Widget einmal kurz entfernen und neu hinzufügen."
+        ),
+        FAQItem(
             id: "siri",
             icon: "waveform",
             color: .pink,
@@ -72,7 +79,7 @@ public struct FAQView: View {
                     }
                 }
                 
-                Section(header: Text("Bedienung, Siri & Sicherung")) {
+                Section(header: Text("Widgets, Siri & Sicherung")) {
                     ForEach(usageItems) { item in
                         faqRow(item)
                     }
