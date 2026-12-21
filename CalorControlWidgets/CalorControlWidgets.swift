@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 struct ThermostatTimelineEntry: TimelineEntry {
     let date: Date
@@ -62,6 +63,11 @@ struct CalorControlWidgetEntryView: View {
                         .foregroundColor(.orange)
                         .font(.caption.bold())
                     Spacer()
+                    if first.isLocked {
+                        Image(systemName: "lock.fill")
+                            .foregroundColor(.blue)
+                            .font(.caption2)
+                    }
                     if first.isLowBattery {
                         Image(systemName: "battery.25")
                             .foregroundColor(.red)
@@ -88,13 +94,46 @@ struct CalorControlWidgetEntryView: View {
                     .minimumScaleFactor(0.75)
                     .lineLimit(1)
                 
-                HStack(spacing: 4) {
-                    Image(systemName: "gauge.with.needle")
-                        .font(.caption2)
-                    Text("Ventil: \(first.valvePosition)%")
-                        .font(.caption2)
+                if #available(iOS 17.0, *) {
+                    HStack(spacing: 6) {
+                        Button(intent: WidgetAdjustTemperatureIntent(deviceId: first.id.uuidString, delta: -0.5)) {
+                            Image(systemName: "minus")
+                                .font(.system(size: 11, weight: .bold))
+                                .frame(maxWidth: .infinity, minHeight: 24)
+                                .background(Color.primary.opacity(0.09))
+                                .cornerRadius(7)
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button(intent: WidgetToggleBoostIntent(deviceId: first.id.uuidString)) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(first.isBoost ? .white : .red)
+                                .frame(maxWidth: .infinity, minHeight: 24)
+                                .background(first.isBoost ? Color.red : Color.red.opacity(0.14))
+                                .cornerRadius(7)
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Button(intent: WidgetAdjustTemperatureIntent(deviceId: first.id.uuidString, delta: 0.5)) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .bold))
+                                .frame(maxWidth: .infinity, minHeight: 24)
+                                .background(colorForSnapshot(first).opacity(0.18))
+                                .foregroundColor(colorForSnapshot(first))
+                                .cornerRadius(7)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        Image(systemName: "gauge.with.needle")
+                            .font(.caption2)
+                        Text("Ventil: \(first.valvePosition)%")
+                            .font(.caption2)
+                    }
+                    .foregroundColor(.secondary)
                 }
-                .foregroundColor(.secondary)
             }
             .padding(14)
         } else {
@@ -130,6 +169,11 @@ struct CalorControlWidgetEntryView: View {
                                     Text(item.name)
                                         .font(.caption.bold())
                                         .lineLimit(1)
+                                    if item.isLocked {
+                                        Image(systemName: "lock.fill")
+                                            .font(.system(size: 8.5))
+                                            .foregroundColor(.blue)
+                                    }
                                     if item.isLowBattery {
                                         Image(systemName: "battery.25")
                                             .font(.system(size: 9))
@@ -146,9 +190,32 @@ struct CalorControlWidgetEntryView: View {
                                 }
                             }
                             Spacer(minLength: 2)
-                            Text(String(format: "%.1f°", item.temperature))
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundColor(colorForSnapshot(item))
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(String(format: "%.1f°", item.temperature))
+                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .foregroundColor(colorForSnapshot(item))
+                                if #available(iOS 17.0, *) {
+                                    HStack(spacing: 3) {
+                                        Button(intent: WidgetAdjustTemperatureIntent(deviceId: item.id.uuidString, delta: -0.5)) {
+                                            Image(systemName: "minus")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .frame(width: 18, height: 15)
+                                                .background(Color.primary.opacity(0.09))
+                                                .cornerRadius(4)
+                                        }
+                                        .buttonStyle(.plain)
+                                        Button(intent: WidgetAdjustTemperatureIntent(deviceId: item.id.uuidString, delta: 0.5)) {
+                                            Image(systemName: "plus")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .frame(width: 18, height: 15)
+                                                .background(colorForSnapshot(item).opacity(0.18))
+                                                .foregroundColor(colorForSnapshot(item))
+                                                .cornerRadius(4)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)

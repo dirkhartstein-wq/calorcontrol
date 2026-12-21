@@ -372,6 +372,45 @@ public struct BackupView: View {
                 }
                 .padding(.vertical, 4)
             }
+            
+            Button(action: {
+                guard !HeatingHistoryStore.shared.entries.isEmpty else {
+                    successMessage = "Noch keine Verlaufsdaten für den CSV-Export vorhanden."
+                    showCreateSuccessAlert = true
+                    return
+                }
+                if let url = HeatingHistoryStore.shared.exportCSVFileURL() {
+                    urlToShare = url
+                    showShareSheet = true
+                }
+            }) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.green.opacity(0.15))
+                            .frame(width: 36, height: 36)
+                        Image(systemName: "tablecells")
+                            .foregroundColor(.green)
+                            .font(.body)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Heizverlauf als CSV teilen")
+                            .font(.subheadline.bold())
+                            .foregroundColor(.primary)
+                        Text("Per AirDrop, Dateien oder Mail ans Notebook senden")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    Spacer()
+                    
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundColor(.green)
+                        .font(.footnote)
+                }
+                .padding(.vertical, 4)
+            }
         }
     }
     

@@ -34,6 +34,12 @@
 		11000025 /* Thermostat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000002 /* Thermostat.swift */; };
 		11000026 /* CalorControlWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22000028 /* CalorControlWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		11000027 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 22000025 /* Localizable.xcstrings */; };
+		11000028 /* HeatingHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000031 /* HeatingHistoryStore.swift */; };
+		11000029 /* WidgetControlIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000032 /* WidgetControlIntents.swift */; };
+		11000030 /* WidgetControlIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000032 /* WidgetControlIntents.swift */; };
+		11000031 /* FAQView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000033 /* FAQView.swift */; };
+		11000032 /* HeatingHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000034 /* HeatingHistoryView.swift */; };
+		11000033 /* MaintenanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000035 /* MaintenanceView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -91,6 +97,11 @@
 		22000028 /* CalorControlWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CalorControlWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		22000029 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		22000030 /* CalorControlWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalorControlWidgets.entitlements; sourceTree = "<group>"; };
+		22000031 /* HeatingHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatingHistoryStore.swift; sourceTree = "<group>"; };
+		22000032 /* WidgetControlIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetControlIntents.swift; sourceTree = "<group>"; };
+		22000033 /* FAQView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FAQView.swift; sourceTree = "<group>"; };
+		22000034 /* HeatingHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatingHistoryView.swift; sourceTree = "<group>"; };
+		22000035 /* MaintenanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaintenanceView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -144,6 +155,7 @@
 				22000002 /* Thermostat.swift */,
 				22000012 /* BackupModel.swift */,
 				22000020 /* AppSettings.swift */,
+				22000032 /* WidgetControlIntents.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -169,6 +181,9 @@
 				22000022 /* ThermostatCardView.swift */,
 				22000023 /* ScheduleTemplateView.swift */,
 				22000024 /* AppSettingsView.swift */,
+				22000033 /* FAQView.swift */,
+				22000034 /* HeatingHistoryView.swift */,
+				22000035 /* MaintenanceView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -207,6 +222,7 @@
 				22000015 /* MultipeerSyncManager.swift */,
 				22000017 /* StoreManager.swift */,
 				22000026 /* CalorControlIntents.swift */,
+				22000031 /* HeatingHistoryStore.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -365,6 +381,11 @@
 				11000020 /* ScheduleTemplateView.swift in Sources */,
 				11000021 /* AppSettingsView.swift in Sources */,
 				11000023 /* CalorControlIntents.swift in Sources */,
+				11000028 /* HeatingHistoryStore.swift in Sources */,
+				11000029 /* WidgetControlIntents.swift in Sources */,
+				11000031 /* FAQView.swift in Sources */,
+				11000032 /* HeatingHistoryView.swift in Sources */,
+				11000033 /* MaintenanceView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -374,6 +395,7 @@
 			files = (
 				11000024 /* CalorControlWidgets.swift in Sources */,
 				11000025 /* Thermostat.swift in Sources */,
+				11000030 /* WidgetControlIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -500,7 +522,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -511,7 +533,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -528,7 +550,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -539,7 +561,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -554,7 +576,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				GENERATE_INFOPLIST_KEY = NO;
 				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
@@ -564,10 +586,11 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -580,7 +603,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				GENERATE_INFOPLIST_KEY = NO;
 				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
@@ -590,10 +613,11 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

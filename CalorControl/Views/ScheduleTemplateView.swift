@@ -1,19 +1,30 @@
 import SwiftUI
 
-/// Vorlagen & Kopiermasken für das Wochen-Heizprogramm
+/// Vorlagen, eigene 7-Tage-Profile & Klonen auf andere Thermostate
 public struct ScheduleTemplateView: View {
     @ObservedObject var manager: ThermostatManager
+    @ObservedObject private var historyStore = HeatingHistoryStore.shared
     let currentDayIndex: Int
     let currentSlots: [ScheduleSlot]
     @Environment(\.presentationMode) var presentationMode
     
     @State private var showSuccessAlert: Bool = false
     @State private var successMessage: String = ""
+    @State private var showSaveTemplateAlert: Bool = false
+    @State private var newTemplateName: String = ""
+    @State private var isCloning: Bool = false
     
     public init(manager: ThermostatManager, currentDayIndex: Int, currentSlots: [ScheduleSlot]) {
         self.manager = manager
         self.currentDayIndex = currentDayIndex
         self.currentSlots = currentSlots
+    }
+    
+    private var otherAccessibleDevices: [DiscoveredDevice] {
+        let currentId = manager.thermostat?.id
+        return manager.discoveredDevices.filter {
+            $0.id != currentId && StoreManager.shared.canAccessDevice($0.id, in: manager.discoveredDevices)
+        }
     }
     
     public var body: some View {
@@ -39,6 +50,71 @@ public struct ScheduleTemplateView: View {
                     }) {
                         Label("Auf ganze Woche kopieren (Mo–So)", systemImage: "calendar")
                             .foregroundColor(.primary)
+                    }
+                }
+                
+                // MARK: - Eigene gespeicherte Vorlagen (v1.6.0)
+                Section(header: Text("Eigene Vorlagen"), footer: Text("Speichert das komplette 7-Tage-Profil dieses Thermostats lokal und in iCloud.")) {
+                    Button(action: {
+                        newTemplateName = manager.thermostat?.displayName ?? ""
+                        showSaveTemplateAlert = true
+                    }) {
+                        Label("Aktuelle Woche als Vorlage speichern", systemImage: "plus.circle.fill")
+                            .foregroundColor(.orange)
+                    }
+                    .disabled(manager.thermostat == nil)
+                    
+                    ForEach(historyStore.customTemplates) { tpl in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tpl.name)
+                                    .font(.subheadline.bold())
+                                Text("\(tpl.days.count) Tage gespeichert")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Button("Anwenden") {
+                                applyCustomTemplate(tpl)
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.orange.opacity(0.14))
+                            .foregroundColor(.orange)
+                            .cornerRadius(8)
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    .onDelete { indexSet in
+                        for idx in indexSet {
+                            let tpl = historyStore.customTemplates[idx]
+                            historyStore.deleteCustomTemplate(id: tpl.id)
+                        }
+                    }
+                }
+                
+                // MARK: - Auf anderes Thermostat klonen (v1.6.0)
+                if !otherAccessibleDevices.isEmpty, let currentWeek = manager.thermostat?.weeklySchedule {
+                    Section(header: Text("Auf anderes Thermostat kopieren"), footer: Text("Verbindet sich automatisch mit dem Ziel-Thermostat und überträgt alle 7 Wochentage.")) {
+                        ForEach(otherAccessibleDevices) { target in
+                            Button(action: {
+                                cloneWeek(currentWeek, to: target)
+                            }) {
+                                HStack {
+                                    Label(target.displayName, systemImage: "arrow.right.doc.on.clipboard")
+                                        .foregroundColor(.primary)
+                                    Spacer()
+                                    if isCloning {
+                                        ProgressView().scaleEffect(0.8)
+                                    } else {
+                                        Image(systemName: "arrow.right.circle")
+                                            .foregroundColor(.blue)
+                                    }
+                                }
+                            }
+                            .disabled(isCloning)
+                        }
                     }
                 }
                 
@@ -104,6 +180,17 @@ public struct ScheduleTemplateView: View {
                     }
                 }
             }
+            .alert("Vorlage speichern", isPresented: $showSaveTemplateAlert) {
+                TextField("z. B. Schichtdienst", text: $newTemplateName)
+                Button("Abbrechen", role: .cancel) {}
+                Button("Speichern") {
+                    if let week = manager.thermostat?.weeklySchedule {
+                        _ = historyStore.addCustomTemplate(name: newTemplateName, days: week)
+                    }
+                }
+            } message: {
+                Text("Vergib einen Namen für diese 7-Tage-Heizplan-Vorlage:")
+            }
             .alert("Erfolgreich übertragen", isPresented: $showSuccessAlert) {
                 Button("OK") {
                     presentationMode.wrappedValue.dismiss()
@@ -123,6 +210,28 @@ public struct ScheduleTemplateView: View {
             successMessage = "Thermostat aktuell nicht verbunden: Das Tagesprogramm wurde nicht per Bluetooth übertragen."
         }
         showSuccessAlert = true
+    }
+    
+    private func applyCustomTemplate(_ tpl: CustomScheduleTemplate) {
+        AppSettingsManager.shared.triggerHapticFeedback()
+        let payloads = tpl.days.map { ($0.dayIndex, $0.slots) }
+        let sent = manager.sendSchedules(payloads)
+        successMessage = sent
+            ? "Eigene Vorlage „\(tpl.name)“ wird auf das Thermostat übertragen."
+            : "Thermostat aktuell nicht verbunden: Vorlage wurde nicht per Bluetooth übertragen."
+        showSuccessAlert = true
+    }
+    
+    private func cloneWeek(_ days: [DaySchedule], to target: DiscoveredDevice) {
+        isCloning = true
+        Task { @MainActor in
+            let ok = await manager.cloneWeeklySchedule(days, to: target)
+            isCloning = false
+            successMessage = ok
+                ? "Wochenplan wurde erfolgreich auf „\(target.displayName)“ übertragen."
+                : "„\(target.displayName)“ konnte per Bluetooth nicht erreicht werden."
+            showSuccessAlert = true
+        }
     }
     
     private func profileRow(title: String, subtitle: String, icon: String, color: Color, slots: [ScheduleSlot]) -> some View {

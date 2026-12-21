@@ -137,12 +137,15 @@ public final class BackupManager: ObservableObject {
             scope: .allDevices,
             items: items,
             appSettings: AppSettingsManager.shared.settings,
+            customTemplates: HeatingHistoryStore.shared.customTemplates,
+            heatingHistory: Array(HeatingHistoryStore.shared.entries.suffix(150)),
             appVersion: AppVersion.fullString,
             isStoredInICloud: true
         )
         
         saveBackup(backup)
-        AppLogger.shared.log("BACKUP", "Komplettsicherung '\(backup.id)' mit \(items.count) Geräten erstellt (Lokal & iCloud)")
+        HeatingHistoryStore.shared.syncToICloud()
+        AppLogger.shared.log("BACKUP", "Komplettsicherung '\(backup.id)' mit \(items.count) Geräten, Vorlagen & Verlauf erstellt (Lokal & iCloud)")
         return backup
     }
     

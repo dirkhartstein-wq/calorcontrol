@@ -275,6 +275,59 @@ public struct Thermostat: Identifiable, Codable, Equatable {
     }
 }
 
+/// Eigene gespeicherte 7-Tage-Heizplan-Vorlage
+public struct CustomScheduleTemplate: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var name: String
+    public var days: [DaySchedule]
+    public var createdAt: Date
+    
+    public init(id: UUID = UUID(), name: String, days: [DaySchedule], createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.days = days
+        self.createdAt = createdAt
+    }
+}
+
+/// Einzelner Messpunkt für den Heizaktivitäts- & Ventil-Verlauf
+public struct HeatingHistoryEntry: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var timestamp: Date
+    public var deviceId: UUID
+    public var deviceName: String
+    public var roomName: String?
+    public var targetTemperature: Double
+    public var valvePosition: Int
+    public var modeLabel: String
+    public var isBoost: Bool
+    public var isHoliday: Bool
+    
+    public init(
+        id: UUID = UUID(),
+        timestamp: Date = Date(),
+        deviceId: UUID,
+        deviceName: String,
+        roomName: String? = nil,
+        targetTemperature: Double,
+        valvePosition: Int,
+        modeLabel: String,
+        isBoost: Bool = false,
+        isHoliday: Bool = false
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.deviceId = deviceId
+        self.deviceName = deviceName
+        self.roomName = roomName
+        self.targetTemperature = targetTemperature
+        self.valvePosition = valvePosition
+        self.modeLabel = modeLabel
+        self.isBoost = isBoost
+        self.isHoliday = isHoliday
+    }
+}
+
 /// Kompakter Snapshot für Homescreen- & Sperrbildschirm-Widgets über die gemeinsame App Group
 public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
     public let id: UUID
@@ -285,6 +338,7 @@ public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
     public var isBoost: Bool
     public var isHoliday: Bool
     public var isLowBattery: Bool
+    public var isLocked: Bool
     public var lastUpdated: Date?
     
     public init(
@@ -296,6 +350,7 @@ public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
         isBoost: Bool = false,
         isHoliday: Bool = false,
         isLowBattery: Bool = false,
+        isLocked: Bool = false,
         lastUpdated: Date? = nil
     ) {
         self.id = id
@@ -306,7 +361,22 @@ public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
         self.isBoost = isBoost
         self.isHoliday = isHoliday
         self.isLowBattery = isLowBattery
+        self.isLocked = isLocked
         self.lastUpdated = lastUpdated
+    }
+    
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        temperature = try c.decode(Double.self, forKey: .temperature)
+        valvePosition = try c.decode(Int.self, forKey: .valvePosition)
+        modeLabel = try c.decode(String.self, forKey: .modeLabel)
+        isBoost = try c.decodeIfPresent(Bool.self, forKey: .isBoost) ?? false
+        isHoliday = try c.decodeIfPresent(Bool.self, forKey: .isHoliday) ?? false
+        isLowBattery = try c.decodeIfPresent(Bool.self, forKey: .isLowBattery) ?? false
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        lastUpdated = try c.decodeIfPresent(Date.self, forKey: .lastUpdated)
     }
 }
 

@@ -67,23 +67,29 @@ private enum ThermostatNameResolver {
 }
 
 public enum HeatingSceneAppEnum: String, AppEnum {
+    case syncAll
     case eco
     case auto
     case comfort
+    case summerOff
 
     public static var typeDisplayRepresentation: TypeDisplayRepresentation = "Heizszene"
 
     public static var caseDisplayRepresentations: [HeatingSceneAppEnum: DisplayRepresentation] = [
+        .syncAll: "Alle synchronisieren",
         .eco: "Eco (Alle Räume)",
         .auto: "Auto (Alle Räume)",
-        .comfort: "Komfort (Alle Räume)"
+        .comfort: "Komfort (Alle Räume)",
+        .summerOff: "Sommerpause (Alle Aus)"
     ]
 
     var heatingScene: HeatingScene {
         switch self {
+        case .syncAll: return .syncAll
         case .eco: return .eco
         case .auto: return .auto
         case .comfort: return .comfort
+        case .summerOff: return .summerOff
         }
     }
 }
@@ -211,6 +217,45 @@ public struct RunHeatingSceneIntent: AppIntent {
             return .result(dialog: "\(result)")
         }
         return .result(dialog: "\(chosenScene.title) wurde ausgeführt.")
+    }
+}
+
+/// Kurzbefehl: Kindersicherung / Tastensperre am Thermostat umschalten
+public struct ToggleChildLockIntent: AppIntent {
+    public static var title: LocalizedStringResource = "Kindersicherung umschalten"
+    public static var description = IntentDescription("Sperrt oder entsperrt die Hardware-Tasten direkt am Heizkörperthermostat.")
+    public static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Raum", requestValueDialog: "Für welchen Raum?")
+    public var roomName: String
+
+    @Parameter(title: "Tastensperre aktivieren", default: true)
+    public var enable: Bool
+
+    public static var parameterSummary: some ParameterSummary {
+        When(\.$enable, .equalTo, true) {
+            Summary("Kindersicherung für \(\.$roomName) einschalten")
+        } otherwise: {
+            Summary("Kindersicherung für \(\.$roomName) ausschalten")
+        }
+    }
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        AppLogger.shared.log("SIRI", "ToggleChildLockIntent: room='\(roomName)', enable=\(enable)")
+        let lock = enable
+        let outcome = await ThermostatNameResolver.executeRoomCommand(roomName: roomName) { mgr in
+            mgr.setLock(locked: lock)
+        }
+        if let errorDialog = outcome.errorDialog {
+            return .result(dialog: "\(errorDialog)")
+        }
+        if outcome.success {
+            return .result(dialog: lock ? "Kindersicherung für \(outcome.roomName) aktiviert." : "Kindersicherung für \(outcome.roomName) deaktiviert.")
+        }
+        return .result(dialog: "\(outcome.roomName) konnte per Bluetooth nicht erreicht werden.")
     }
 }
 

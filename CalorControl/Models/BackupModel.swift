@@ -96,6 +96,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
     public var targetDeviceId: UUID?
     public var items: [ThermostatBackupItem]
     public var appSettings: AppSettings?
+    public var customTemplates: [CustomScheduleTemplate]?
+    public var heatingHistory: [HeatingHistoryEntry]?
     public var appVersion: String
     public var isStoredInICloud: Bool
     
@@ -125,6 +127,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         targetDeviceId: UUID? = nil,
         items: [ThermostatBackupItem],
         appSettings: AppSettings? = nil,
+        customTemplates: [CustomScheduleTemplate]? = nil,
+        heatingHistory: [HeatingHistoryEntry]? = nil,
         appVersion: String = AppVersion.fullString,
         isStoredInICloud: Bool = true
     ) {
@@ -137,6 +141,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         self.targetDeviceId = targetDeviceId
         self.items = items
         self.appSettings = appSettings
+        self.customTemplates = customTemplates
+        self.heatingHistory = heatingHistory
         self.appVersion = appVersion
         self.isStoredInICloud = isStoredInICloud
     }

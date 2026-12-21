@@ -26,6 +26,7 @@ public struct ThermostatDetailView: View {
     @State private var activeSlotIndexForTimeEdit: Int = 0
     @State private var showTemplateSheet: Bool = false
     @State private var showHolidaySheet: Bool = false
+    @State private var showHistorySheet: Bool = false
     
     // Sicherung & Wiederherstellung
     @State private var showBackupSuccessAlert: Bool = false
@@ -169,6 +170,12 @@ public struct ThermostatDetailView: View {
                     }
                     
                     Button(action: {
+                        showHistorySheet = true
+                    }) {
+                        Label("Heizverlauf & CSV", systemImage: "chart.xyaxis.line")
+                    }
+                    
+                    Button(action: {
                         showLogSheet = true
                     }) {
                         Label("Diagnoselog", systemImage: "text.alignleft")
@@ -217,6 +224,9 @@ public struct ThermostatDetailView: View {
         }
         .sheet(isPresented: $showLogSheet) {
             LogView()
+        }
+        .sheet(isPresented: $showHistorySheet) {
+            HeatingHistoryView(manager: manager, initialDeviceId: manager.thermostat?.id)
         }
         .alert("Thermostat umbenennen", isPresented: $isRenaming) {
             TextField("z.B. Wohnzimmer, Küche...", text: $renameText)
@@ -713,6 +723,74 @@ public struct ThermostatDetailView: View {
             }
             .disabled(!manager.isConnected)
             .opacity(manager.isConnected ? 1.0 : 0.6)
+            
+            if let roomName = manager.thermostat?.roomName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !roomName.isEmpty {
+                let sameRoomDevices = manager.discoveredDevices.filter {
+                    ($0.roomName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "") == roomName.lowercased()
+                        && StoreManager.shared.canAccessDevice($0.id, in: manager.discoveredDevices)
+                }
+                if sameRoomDevices.count >= 2 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Auf ganzen Raum „\(roomName)“ anwenden (\(sameRoomDevices.count))", systemImage: "house.fill")
+                            .font(.caption.bold())
+                            .foregroundColor(.secondary)
+                        HStack(spacing: 8) {
+                            Button(action: {
+                                let target = currentTemp
+                                manager.applyRoomAction(roomName: roomName, label: String(format: "%.1f°C", target), devices: sameRoomDevices) {
+                                    $0.setTemperature(target)
+                                }
+                            }) {
+                                Text(String(format: "%.1f°C", currentTemp))
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(Color.orange.opacity(0.16))
+                                    .foregroundColor(.orange)
+                                    .cornerRadius(9)
+                            }
+                            Button(action: {
+                                manager.applyRoomAction(roomName: roomName, label: "Boost", devices: sameRoomDevices) { $0.setBoost(active: true) }
+                            }) {
+                                Text("Boost")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(Color.red.opacity(0.16))
+                                    .foregroundColor(.red)
+                                    .cornerRadius(9)
+                            }
+                            Button(action: {
+                                manager.applyRoomAction(roomName: roomName, label: "Eco", devices: sameRoomDevices) { $0.setEco() }
+                            }) {
+                                Text("Eco")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(Color.green.opacity(0.16))
+                                    .foregroundColor(.green)
+                                    .cornerRadius(9)
+                            }
+                            Button(action: {
+                                manager.applyRoomAction(roomName: roomName, label: "Auto", devices: sameRoomDevices) { $0.setMode(manual: false) }
+                            }) {
+                                Text("Auto")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(Color.blue.opacity(0.16))
+                                    .foregroundColor(.blue)
+                                    .cornerRadius(9)
+                            }
+                        }
+                        .disabled(manager.isRunningScene)
+                    }
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .cornerRadius(12)
+                }
+            }
         }
     }
     

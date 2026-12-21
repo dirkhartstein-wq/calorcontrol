@@ -14,6 +14,9 @@ public struct ContentView: View {
     @State private var showLogSheet = false
     @State private var showBackupSheet = false
     @State private var showSettingsSheet = false
+    @State private var showHistorySheet = false
+    @State private var showMaintenanceSheet = false
+    @State private var showFAQSheet = false
     @State private var showSupportedDevicesSheet = false
     @State private var showProUpgradeSheet = false
     @State private var showSupportMailSheet = false
@@ -63,8 +66,17 @@ public struct ContentView: View {
                                     Button(action: { showSettingsSheet = true }) {
                                         Label("Einstellungen & Design", systemImage: "gearshape")
                                     }
+                                    Button(action: { showHistorySheet = true }) {
+                                        Label("Heizverlauf & CSV", systemImage: "chart.xyaxis.line")
+                                    }
+                                    Button(action: { showMaintenanceSheet = true }) {
+                                        Label("Batterie & Signal", systemImage: "battery.100")
+                                    }
                                     Button(action: { showBackupSheet = true }) {
                                         Label("Sicherungen & Synchronisation", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                    }
+                                    Button(action: { showFAQSheet = true }) {
+                                        Label("Hilfe & FAQ", systemImage: "questionmark.circle")
                                     }
                                     Button(action: { showLogSheet = true }) {
                                         Label("Diagnoselog", systemImage: "text.alignleft")
@@ -108,8 +120,17 @@ public struct ContentView: View {
                                 Button(action: { showSettingsSheet = true }) {
                                     Label("Design & Einstellungen", systemImage: "gearshape")
                                 }
+                                Button(action: { showHistorySheet = true }) {
+                                    Label("Heizverlauf & CSV", systemImage: "chart.xyaxis.line")
+                                }
+                                Button(action: { showMaintenanceSheet = true }) {
+                                    Label("Batterie & Signal", systemImage: "battery.100")
+                                }
                                 Button(action: { showBackupSheet = true }) {
                                     Label("Sicherungen & iCloud", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                }
+                                Button(action: { showFAQSheet = true }) {
+                                    Label("Hilfe & FAQ", systemImage: "questionmark.circle")
                                 }
                                 Button(action: { showLogSheet = true }) {
                                     Label("Diagnoselog", systemImage: "text.alignleft")
@@ -144,6 +165,15 @@ public struct ContentView: View {
         }
         .sheet(isPresented: $showSettingsSheet) {
             AppSettingsView()
+        }
+        .sheet(isPresented: $showHistorySheet) {
+            HeatingHistoryView(manager: manager)
+        }
+        .sheet(isPresented: $showMaintenanceSheet) {
+            MaintenanceView(manager: manager)
+        }
+        .sheet(isPresented: $showFAQSheet) {
+            FAQView()
         }
         .sheet(isPresented: $showSupportedDevicesSheet) {
             SupportedDevicesView()
@@ -227,6 +257,158 @@ public struct ContentView: View {
     
     // MARK: - Banner
     
+    @ViewBuilder
+    private func deviceItemView(device: DiscoveredDevice, index: Int) -> some View {
+        let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
+        if settingsManager.settings.dashboardLayout == .cards {
+            ThermostatCardView(
+                manager: manager,
+                device: device,
+                isLockedByPro: isLockedByPro,
+                onSelect: {
+                    if editMode != .active {
+                        if isLockedByPro {
+                            showProUpgradeSheet = true
+                        } else {
+                            manager.selectAndConnect(to: device)
+                            showingDetail = true
+                        }
+                    }
+                },
+                onRename: {
+                    if isLockedByPro {
+                        showProUpgradeSheet = true
+                    } else {
+                        renameInput = device.customName ?? ""
+                        renamingDevice = device
+                    }
+                }
+            )
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            .listRowBackground(Color.clear)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) { deviceToDelete = device } label: { Label("Löschen", systemImage: "trash") }
+            }
+        } else {
+            let isSelected = (manager.thermostat?.id == device.id)
+            let isDeviceConnected = manager.isConnected && manager.connectedPeripheral?.identifier == device.id
+            let isDeviceConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == device.id
+            HStack {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text(device.displayName)
+                            .font(.headline)
+                            .foregroundColor(isSelected && horizontalSizeClass == .regular ? .orange : .primary)
+                        
+                        Button(action: {
+                            if isLockedByPro {
+                                showProUpgradeSheet = true
+                            } else {
+                                renameInput = device.customName ?? ""
+                                renamingDevice = device
+                            }
+                        }) {
+                            Image(systemName: "pencil").font(.caption).foregroundColor(.secondary).padding(4)
+                        }
+                        .buttonStyle(.borderless)
+                        
+                        if isLockedByPro {
+                            HStack(spacing: 3) {
+                                Image(systemName: "lock.fill").font(.system(size: 9))
+                                Text("PRO").font(.caption2.bold())
+                            }
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.18)).foregroundColor(.orange).cornerRadius(6)
+                        } else {
+                            let isReachable = device.isRecentlySeen
+                            let isWeak = device.isWeakSignal
+                            let pillColor: Color = isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isWeak ? .orange : (isReachable ? .blue : Color(.systemGray3))))
+                            let pillText: String = isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : (isWeak ? "Schwaches Signal" : (isReachable ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal"))))
+                            let pillBg: Color = isDeviceConnected ? Color.green.opacity(0.14) : ((isDeviceConnecting || isWeak) ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
+                            HStack(spacing: 4) {
+                                Circle().fill(pillColor).frame(width: 7, height: 7)
+                                Text(LocalizedStringKey(pillText)).font(.caption2.weight(.semibold))
+                            }
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(pillBg)
+                            .foregroundColor(isDeviceConnected ? .green : ((isDeviceConnecting || isWeak) ? .orange : (isReachable ? .blue : .secondary)))
+                            .cornerRadius(6)
+                            
+                            if manager.closestReachableDeviceId == device.id {
+                                Text("★ Am nächsten")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(Color.green.opacity(0.16)).foregroundColor(.green).cornerRadius(5)
+                            }
+                        }
+                        
+                        if device.isPairingCandidate {
+                            Text("PAIRING").font(.caption2.bold())
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.orange.opacity(0.18)).foregroundColor(.orange).cornerRadius(6)
+                        }
+                    }
+                    
+                    HStack(spacing: 8) {
+                        if let temp = device.lastTemperature {
+                            Text(String(format: "%.1f°C", temp)).font(.subheadline.bold()).foregroundColor(.orange)
+                        }
+                        if let mode = device.modeDescription {
+                            Text(LocalizedStringKey(mode)).font(.caption2.bold())
+                                .padding(.horizontal, 7).padding(.vertical, 2.5)
+                                .background(modeBackgroundColor(for: mode)).foregroundColor(modeForegroundColor(for: mode)).cornerRadius(6)
+                        }
+                        HStack(spacing: 3) {
+                            if device.isBoost == true { Image(systemName: "flame.fill").font(.caption2) }
+                            Text("Ventil: \(device.effectiveValvePosition)%").font(.caption2.weight(device.isBoost == true ? .bold : .regular))
+                        }
+                        .foregroundColor(device.isBoost == true ? .red : .secondary)
+                        
+                        if device.isLocked == true {
+                            Image(systemName: "lock.fill").font(.caption2).foregroundColor(.blue)
+                        }
+                        if device.isLowBattery == true {
+                            Label("Batterie", systemImage: "battery.25").font(.caption2.bold()).foregroundColor(.red)
+                        }
+                    }
+                }
+                .opacity(isLockedByPro ? 0.65 : 1.0)
+                Spacer()
+                if isLockedByPro {
+                    Image(systemName: "lock.circle.fill").font(.title3).foregroundColor(.orange)
+                } else if manager.isConnecting && manager.connectedPeripheral?.identifier == device.id {
+                    ProgressView().scaleEffect(0.85)
+                } else {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(Color(.tertiaryLabel))
+                }
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if editMode != .active {
+                    if isLockedByPro { showProUpgradeSheet = true } else { manager.selectAndConnect(to: device); showingDetail = true }
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) { deviceToDelete = device } label: { Label("Löschen", systemImage: "trash") }
+            }
+        }
+    }
+    
+    private func roomMiniButton(title: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 10.5, weight: .bold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(color.opacity(0.14))
+                .foregroundColor(color)
+                .cornerRadius(6)
+        }
+        .buttonStyle(.plain)
+        .disabled(manager.isRunningScene)
+    }
+    
     private var statusBanner: some View {
         HStack {
             Image(systemName: "sparkle.magnifyingglass")
@@ -274,27 +456,36 @@ public struct ContentView: View {
                     .background(Color(.secondarySystemGroupedBackground))
                     .cornerRadius(12)
                 } else {
-                    HStack(spacing: 8) {
-                        ForEach(HeatingScene.allCases) { scene in
-                            let tint: Color = scene == .eco ? .green : (scene == .auto ? .blue : .orange)
-                            Button(action: {
-                                manager.runScene(scene, devices: accessibleDevices)
-                            }) {
-                                HStack(spacing: 5) {
-                                    Image(systemName: scene.iconName)
-                                        .font(.caption2.bold())
-                                    Text(LocalizedStringKey(scene.title))
-                                        .font(.caption.bold())
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.85)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(HeatingScene.allCases) { scene in
+                                let tint: Color = {
+                                    switch scene {
+                                    case .syncAll: return .indigo
+                                    case .eco: return .green
+                                    case .auto: return .blue
+                                    case .comfort: return .orange
+                                    case .summerOff: return .teal
+                                    }
+                                }()
+                                Button(action: {
+                                    manager.runScene(scene, devices: accessibleDevices)
+                                }) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: scene.iconName)
+                                            .font(.caption2.bold())
+                                        Text(LocalizedStringKey(scene.title))
+                                            .font(.caption.bold())
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(tint.opacity(0.14))
+                                    .foregroundColor(tint)
+                                    .cornerRadius(10)
                                 }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
-                                .background(tint.opacity(0.14))
-                                .foregroundColor(tint)
-                                .cornerRadius(10)
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -486,205 +677,53 @@ public struct ContentView: View {
                         }
                     }
                     .padding(.vertical, 12)
-                } else if settingsManager.settings.dashboardLayout == .cards {
-                    ForEach(manager.discoveredDevices) { device in
-                        let index = manager.discoveredDevices.firstIndex(where: { $0.id == device.id }) ?? 0
-                        let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
-                        ThermostatCardView(
-                            manager: manager,
-                            device: device,
-                            isLockedByPro: isLockedByPro,
-                            onSelect: {
-                                if editMode != .active {
-                                    if isLockedByPro {
-                                        showProUpgradeSheet = true
-                                    } else {
-                                        manager.selectAndConnect(to: device)
-                                        showingDetail = true
-                                    }
+                } else if settingsManager.settings.groupDevicesByRoom {
+                    let grouped = Dictionary(grouping: manager.discoveredDevices) { dev -> String in
+                        let r = dev.roomName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        return r.isEmpty ? "Ohne Raum" : r
+                    }
+                    let sortedRoomKeys = grouped.keys.sorted()
+                    ForEach(sortedRoomKeys, id: \.self) { roomKey in
+                        let roomDevices = grouped[roomKey] ?? []
+                        let accessibleInRoom = roomDevices.filter { store.canAccessDevice($0.id, in: manager.discoveredDevices) }
+                        if accessibleInRoom.count >= 2 && roomKey != "Ohne Raum" {
+                            HStack(spacing: 6) {
+                                Text(roomKey.uppercased())
+                                    .font(.caption.bold())
+                                    .foregroundColor(.secondary)
+                                Spacer()
+                                roomMiniButton(title: "Eco", color: .green) {
+                                    manager.applyRoomAction(roomName: roomKey, label: "Eco", devices: accessibleInRoom) { $0.setEco() }
                                 }
-                            },
-                            onRename: {
-                                if isLockedByPro {
-                                    showProUpgradeSheet = true
-                                } else {
-                                    renameInput = device.customName ?? ""
-                                    renamingDevice = device
+                                roomMiniButton(title: "Auto", color: .blue) {
+                                    manager.applyRoomAction(roomName: roomKey, label: "Auto", devices: accessibleInRoom) { $0.setMode(manual: false) }
+                                }
+                                roomMiniButton(title: "Komfort", color: .orange) {
+                                    manager.applyRoomAction(roomName: roomKey, label: "Komfort", devices: accessibleInRoom) { $0.setComfort() }
+                                }
+                                roomMiniButton(title: "Boost", color: .red) {
+                                    manager.applyRoomAction(roomName: roomKey, label: "Boost", devices: accessibleInRoom) { $0.setBoost(active: true) }
                                 }
                             }
-                        )
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                deviceToDelete = device
-                            } label: {
-                                Label("Löschen", systemImage: "trash")
-                            }
+                            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 2, trailing: 16))
+                            .listRowBackground(Color.clear)
+                        } else {
+                            Text(LocalizedStringKey(roomKey))
+                                .font(.caption.bold())
+                                .foregroundColor(.secondary)
+                                .textCase(.uppercase)
+                                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 2, trailing: 16))
+                                .listRowBackground(Color.clear)
                         }
-                    }
-                    .onDelete { indexSet in
-                        for idx in indexSet {
-                            deviceToDelete = manager.discoveredDevices[idx]
+                        ForEach(roomDevices) { device in
+                            let index = manager.discoveredDevices.firstIndex(where: { $0.id == device.id }) ?? 0
+                            deviceItemView(device: device, index: index)
                         }
-                    }
-                    .onMove { indices, newOffset in
-                        moveDevices(from: indices, to: newOffset)
                     }
                 } else {
                     ForEach(manager.discoveredDevices) { device in
                         let index = manager.discoveredDevices.firstIndex(where: { $0.id == device.id }) ?? 0
-                        let isSelected = (manager.thermostat?.id == device.id)
-                        let isDeviceConnected = manager.isConnected && manager.connectedPeripheral?.identifier == device.id
-                        let isDeviceConnecting = manager.isConnecting && manager.connectedPeripheral?.identifier == device.id
-                        let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
-                        HStack {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6) {
-                                    Text(device.displayName)
-                                        .font(.headline)
-                                        .foregroundColor(isSelected && horizontalSizeClass == .regular ? .orange : .primary)
-                                    
-                                    Button(action: {
-                                        if isLockedByPro {
-                                            showProUpgradeSheet = true
-                                        } else {
-                                            renameInput = device.customName ?? ""
-                                            renamingDevice = device
-                                        }
-                                    }) {
-                                        Image(systemName: "pencil")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                            .padding(4)
-                                    }
-                                    .buttonStyle(.borderless)
-                                    
-                                    if isLockedByPro {
-                                        HStack(spacing: 3) {
-                                            Image(systemName: "lock.fill")
-                                                .font(.system(size: 9))
-                                            Text("PRO")
-                                                .font(.caption2.bold())
-                                        }
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.orange.opacity(0.18))
-                                        .foregroundColor(.orange)
-                                        .cornerRadius(6)
-                                    } else {
-                                        // Online / Erreichbar / Schwaches Signal / Kein Signal Status pro Gerät
-                                        let isReachable = device.isRecentlySeen
-                                        let isWeak = device.isWeakSignal
-                                        let pillColor: Color = isDeviceConnected ? .green : (isDeviceConnecting ? .orange : (isWeak ? .orange : (isReachable ? .blue : Color(.systemGray3))))
-                                        let pillText: String = isDeviceConnected ? "Online" : (isDeviceConnecting ? "Verbinde..." : (isWeak ? "Schwaches Signal" : (isReachable ? "Erreichbar" : (manager.isScanning ? "Suche..." : "Kein Signal"))))
-                                        let pillBg: Color = isDeviceConnected ? Color.green.opacity(0.14) : ((isDeviceConnecting || isWeak) ? Color.orange.opacity(0.14) : (isReachable ? Color.blue.opacity(0.12) : Color(.tertiarySystemFill)))
-                                        HStack(spacing: 4) {
-                                            Circle()
-                                                .fill(pillColor)
-                                                .frame(width: 7, height: 7)
-                                            Text(LocalizedStringKey(pillText))
-                                                .font(.caption2.weight(.semibold))
-                                        }
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(pillBg)
-                                        .foregroundColor(isDeviceConnected ? .green : ((isDeviceConnecting || isWeak) ? .orange : (isReachable ? .blue : .secondary)))
-                                        .cornerRadius(6)
-                                        
-                                        if manager.closestReachableDeviceId == device.id {
-                                            Text("★ Am nächsten")
-                                                .font(.system(size: 9.5, weight: .bold))
-                                                .padding(.horizontal, 5)
-                                                .padding(.vertical, 2)
-                                                .background(Color.green.opacity(0.16))
-                                                .foregroundColor(.green)
-                                                .cornerRadius(5)
-                                        }
-                                    }
-                                    
-                                    if device.isPairingCandidate {
-                                        Text("PAIRING")
-                                            .font(.caption2.bold())
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.orange.opacity(0.18))
-                                            .foregroundColor(.orange)
-                                            .cornerRadius(6)
-                                    }
-                                }
-                                
-                                HStack(spacing: 8) {
-                                    if let temp = device.lastTemperature {
-                                        Text(String(format: "%.1f°C", temp))
-                                            .font(.subheadline.bold())
-                                            .foregroundColor(.orange)
-                                    }
-                                    
-                                    if let mode = device.modeDescription {
-                                        Text(mode)
-                                            .font(.caption2.bold())
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2.5)
-                                            .background(modeBackgroundColor(for: mode))
-                                            .foregroundColor(modeForegroundColor(for: mode))
-                                            .cornerRadius(6)
-                                    }
-                                    
-                                    // Ventilinformation DAUERHAFT anzeigen (im Boost 80%)
-                                    HStack(spacing: 3) {
-                                        if device.isBoost == true {
-                                            Image(systemName: "flame.fill")
-                                                .font(.caption2)
-                                        }
-                                        Text("Ventil: \(device.effectiveValvePosition)%")
-                                            .font(.caption2.weight(device.isBoost == true ? .bold : .regular))
-                                    }
-                                    .foregroundColor(device.isBoost == true ? .red : .secondary)
-                                    
-                                    if device.isLowBattery == true {
-                                        Label("Batterie", systemImage: "battery.25")
-                                            .font(.caption2.bold())
-                                            .foregroundColor(.red)
-                                    }
-                                }
-                            }
-                            .opacity(isLockedByPro ? 0.65 : 1.0)
-                            
-                            Spacer()
-                            
-                            if isLockedByPro {
-                                Image(systemName: "lock.circle.fill")
-                                    .font(.title3)
-                                    .foregroundColor(.orange)
-                            } else if manager.isConnecting && manager.connectedPeripheral?.identifier == device.id {
-                                ProgressView()
-                                    .scaleEffect(0.85)
-                            } else {
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundColor(Color(.tertiaryLabel))
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if editMode != .active {
-                                if isLockedByPro {
-                                    showProUpgradeSheet = true
-                                } else {
-                                    manager.selectAndConnect(to: device)
-                                    showingDetail = true
-                                }
-                            }
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                deviceToDelete = device
-                            } label: {
-                                Label("Löschen", systemImage: "trash")
-                            }
-                        }
+                        deviceItemView(device: device, index: index)
                     }
                     .onDelete { indexSet in
                         for idx in indexSet {

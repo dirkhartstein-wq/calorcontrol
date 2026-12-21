@@ -9,6 +9,8 @@ public struct AppSettingsView: View {
     @Environment(\.presentationMode) var presentationMode
     
     @State private var showOfferCodeRedemption: Bool = false
+    @State private var showFAQSheet: Bool = false
+    @State private var showMaintenanceSheet: Bool = false
     
     public init() {}
     
@@ -58,6 +60,24 @@ public struct AppSettingsView: View {
                     Toggle("Ventilöffnung in % anzeigen", isOn: $settingsManager.settings.showValvePercentageOnCard)
                     Toggle("Batteriezustand einblenden", isOn: $settingsManager.settings.showBatteryStatusOnCard)
                     Toggle("Auf Homescreen nach Räumen gruppieren", isOn: $settingsManager.settings.groupDevicesByRoom)
+                    Toggle("Batterie-Warnung (iOS-Mitteilung)", isOn: $settingsManager.settings.lowBatteryNotificationsEnabled)
+                        .onChange(of: settingsManager.settings.lowBatteryNotificationsEnabled) { enabled in
+                            if enabled {
+                                HeatingHistoryStore.shared.requestNotificationPermissionIfNeeded()
+                            }
+                        }
+                }
+                
+                // MARK: - Wartung & Hilfe
+                Section(header: Text("Wartung & Hilfe")) {
+                    Button(action: { showMaintenanceSheet = true }) {
+                        Label("Batterie & Signal", systemImage: "battery.100")
+                            .foregroundColor(.primary)
+                    }
+                    Button(action: { showFAQSheet = true }) {
+                        Label("Hilfe & FAQ", systemImage: "questionmark.circle")
+                            .foregroundColor(.primary)
+                    }
                 }
                 
                 // MARK: - Siri & Kurzbefehle
@@ -141,6 +161,12 @@ public struct AppSettingsView: View {
             Task {
                 await store.updatePurchasedStatus()
             }
+        }
+        .sheet(isPresented: $showFAQSheet) {
+            FAQView()
+        }
+        .sheet(isPresented: $showMaintenanceSheet) {
+            MaintenanceView(manager: ThermostatManager.shared)
         }
     }
     

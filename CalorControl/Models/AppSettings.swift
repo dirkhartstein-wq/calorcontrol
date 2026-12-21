@@ -123,6 +123,7 @@ public struct AppSettings: Codable, Equatable {
     public var showBatteryStatusOnCard: Bool
     public var groupDevicesByRoom: Bool
     public var appIcon: AppIconOption
+    public var lowBatteryNotificationsEnabled: Bool
     
     public init(
         dashboardLayout: DashboardLayout = .cards,
@@ -135,7 +136,8 @@ public struct AppSettings: Codable, Equatable {
         showValvePercentageOnCard: Bool = true,
         showBatteryStatusOnCard: Bool = true,
         groupDevicesByRoom: Bool = false,
-        appIcon: AppIconOption = .classic
+        appIcon: AppIconOption = .classic,
+        lowBatteryNotificationsEnabled: Bool = true
     ) {
         self.dashboardLayout = dashboardLayout
         self.dialStyle = dialStyle
@@ -148,6 +150,7 @@ public struct AppSettings: Codable, Equatable {
         self.showBatteryStatusOnCard = showBatteryStatusOnCard
         self.groupDevicesByRoom = groupDevicesByRoom
         self.appIcon = appIcon
+        self.lowBatteryNotificationsEnabled = lowBatteryNotificationsEnabled
     }
     
     public init(from decoder: Decoder) throws {
@@ -163,6 +166,7 @@ public struct AppSettings: Codable, Equatable {
         showBatteryStatusOnCard = try container.decodeIfPresent(Bool.self, forKey: .showBatteryStatusOnCard) ?? true
         groupDevicesByRoom = try container.decodeIfPresent(Bool.self, forKey: .groupDevicesByRoom) ?? false
         appIcon = try container.decodeIfPresent(AppIconOption.self, forKey: .appIcon) ?? .classic
+        lowBatteryNotificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .lowBatteryNotificationsEnabled) ?? true
     }
 }
 

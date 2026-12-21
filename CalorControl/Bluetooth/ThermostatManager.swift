@@ -69,6 +69,7 @@ public struct DiscoveredDevice: Identifiable, Equatable {
     public var isHoliday: Bool?
     public var valvePosition: Int?
     public var isLowBattery: Bool?
+    public var isLocked: Bool?
     
     public var displayName: String {
         if let custom = customName, !custom.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -122,39 +123,48 @@ public struct DiscoveredDevice: Identifiable, Equatable {
         lhs.isHoliday == rhs.isHoliday &&
         lhs.valvePosition == rhs.valvePosition &&
         lhs.isLowBattery == rhs.isLowBattery &&
+        lhs.isLocked == rhs.isLocked &&
         (lhs.peripheral != nil) == (rhs.peripheral != nil)
     }
 }
 
 /// Vordefinierte Sammel-Szenen für alle erreichbaren Räume
 public enum HeatingScene: String, CaseIterable, Identifiable {
+    case syncAll
     case eco
     case auto
     case comfort
+    case summerOff
     
     public var id: String { rawValue }
     
     public var title: String {
         switch self {
+        case .syncAll: return "Alle sync"
         case .eco: return "Alle Eco"
         case .auto: return "Alle Auto"
         case .comfort: return "Alle Komfort"
+        case .summerOff: return "Sommerpause"
         }
     }
     
     public var iconName: String {
         switch self {
+        case .syncAll: return "arrow.triangle.2.circlepath"
         case .eco: return "moon.fill"
         case .auto: return "calendar"
         case .comfort: return "sun.max.fill"
+        case .summerOff: return "snowflake"
         }
     }
     
     public var commandBytes: [UInt8] {
         switch self {
+        case .syncAll: return []
         case .eco: return [0x44]
         case .auto: return [0x40, 0x00]
         case .comfort: return [0x43]
+        case .summerOff: return [0x41, 0x09] // 4.5°C / OFF (Entkalkungsfahrt bleibt aktiv)
         }
     }
 }
@@ -363,7 +373,8 @@ public class ThermostatManager: NSObject, ObservableObject {
                 isBoost: state?.isBoost,
                 isHoliday: state?.isHoliday,
                 valvePosition: state?.valvePosition,
-                isLowBattery: state?.isLowBattery
+                isLowBattery: state?.isLowBattery,
+                isLocked: state?.isLocked
             )
             loaded.append(dev)
         }
@@ -518,6 +529,7 @@ public class ThermostatManager: NSObject, ObservableObject {
                 isBoost: dev.isBoost ?? saved?.isBoost ?? false,
                 isHoliday: dev.isHoliday ?? saved?.isHoliday ?? false,
                 isLowBattery: dev.isLowBattery ?? saved?.isLowBattery ?? false,
+                isLocked: dev.isLocked ?? saved?.isLocked ?? false,
                 lastUpdated: saved?.lastUpdated ?? saved?.lastSyncedDate
             )
         }
@@ -910,6 +922,15 @@ public class ThermostatManager: NSObject, ObservableObject {
         if let restoredSettings = backup.appSettings {
             AppSettingsManager.shared.settings = restoredSettings
             AppLogger.shared.log("RESTORE", "Persönliche App-Einstellungen erfolgreich aus Sicherung übernommen")
+        }
+        
+        // Eigene Vorlagen & Heizverlauf wiederherstellen (falls in Sicherung enthalten)
+        if backup.customTemplates != nil || backup.heatingHistory != nil {
+            HeatingHistoryStore.shared.replaceOrMerge(
+                history: backup.heatingHistory ?? [],
+                templates: backup.customTemplates ?? [],
+                clearExisting: clearExisting
+            )
         }
         
         loadPersistedDevicesIntoList()
@@ -1481,8 +1502,12 @@ public class ThermostatManager: NSObject, ObservableObject {
                   self.isConnected,
                   self.connectedPeripheral?.identifier == deviceId else { return }
             
-            self.sendBytes(scene.commandBytes)
-            AppLogger.shared.log("CMD", "Szene '\(scene.title)' an Gerät \(deviceId.uuidString.prefix(8)) gesendet")
+            if !scene.commandBytes.isEmpty {
+                self.sendBytes(scene.commandBytes)
+                AppLogger.shared.log("CMD", "Szene '\(scene.title)' an Gerät \(deviceId.uuidString.prefix(8)) gesendet")
+            } else {
+                AppLogger.shared.log("CMD", "Synchronisiere Gerät \(deviceId.uuidString.prefix(8)) (Status & Uhrzeit)")
+            }
             
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 guard let self = self, self.isRunningScene, self.isConnected, self.connectedPeripheral?.identifier == deviceId else { return }
@@ -1511,6 +1536,62 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
     }
     
+    /// Führt eine beliebige Aktion nacheinander auf allen Thermostaten eines Raums aus (Raum-Synchronisation)
+    @MainActor
+    public func applyRoomAction(
+        roomName: String,
+        label: String,
+        devices: [DiscoveredDevice],
+        action: @escaping (ThermostatManager) -> Void
+    ) {
+        guard !isRunningScene, !devices.isEmpty else { return }
+        let ordered = devices.filter { $0.isRecentlySeen }.sorted { $0.rssi > $1.rssi } + devices.filter { !$0.isRecentlySeen }
+        isRunningScene = true
+        sceneBannerHideWorkItem?.cancel()
+        sceneResultBanner = nil
+        
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            var succeeded = 0
+            for (idx, dev) in ordered.enumerated() {
+                self.sceneProgressText = "\(roomName) • \(label): \(dev.displayName) (\(idx + 1)/\(ordered.count))"
+                self.statusMessage = self.sceneProgressText
+                let ok = await self.performIntentCommand(deviceId: dev.id, action: action)
+                if ok { succeeded += 1 }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            self.isRunningScene = false
+            self.sceneProgressText = ""
+            let banner = "✓ \(roomName) – \(label): \(succeeded)/\(ordered.count)"
+            self.sceneResultBanner = banner
+            self.statusMessage = banner
+            self.sceneBannerHideWorkItem?.cancel()
+            let hideWork = DispatchWorkItem { [weak self] in self?.sceneResultBanner = nil }
+            self.sceneBannerHideWorkItem = hideWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: hideWork)
+            if succeeded > 0 {
+                StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview()
+            }
+            self.publishWidgetSnapshots()
+        }
+    }
+    
+    /// Klont ein komplettes 7-Tage-Wochenprogramm auf ein anderes bekanntes Thermostat
+    @MainActor
+    public func cloneWeeklySchedule(_ days: [DaySchedule], to targetDevice: DiscoveredDevice) async -> Bool {
+        let payloads = days.sorted { $0.dayIndex < $1.dayIndex }.map { ($0.dayIndex, $0.slots) }
+        guard !payloads.isEmpty else { return false }
+        let ok = await performIntentCommand(deviceId: targetDevice.id) { mgr in
+            _ = mgr.sendSchedules(payloads)
+        }
+        if ok {
+            // Warte auf den sequenziellen ACK-Versand aller 7 Tage (~3s)
+            try? await Task.sleep(nanoseconds: 3_200_000_000)
+            publishWidgetSnapshots()
+        }
+        return ok
+    }
+    
     /// Kindersicherung ein-/ausschalten
     public func setLock(locked: Bool) {
         guard isConnected, commandCharacteristic != nil else {
@@ -1519,6 +1600,9 @@ public class ThermostatManager: NSObject, ObservableObject {
         }
         let payload: [UInt8] = [0x80, locked ? 0x01 : 0x00]
         thermostat?.isLocked = locked
+        if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+            discoveredDevices[idx].isLocked = locked
+        }
         saveCurrentState()
         
         statusMessage = locked ? "Tastensperre aktiv" : "Tastensperre aus"
@@ -2271,7 +2355,10 @@ extension ThermostatManager: CBPeripheralDelegate {
                     self.discoveredDevices[idx].isHoliday = isHoliday
                     self.discoveredDevices[idx].valvePosition = effectiveValve
                     self.discoveredDevices[idx].isLowBattery = isLowBattery
+                    self.discoveredDevices[idx].isLocked = isLocked
                 }
+                HeatingHistoryStore.shared.recordSample(from: current)
+                HeatingHistoryStore.shared.maybeNotifyLowBattery(for: current)
                 self.publishWidgetSnapshots()
                 
                 self.statusMessage = "Verbunden (\(String(format: "%.1f", targetTemp))°C, Ventil \(effectiveValve)%)"

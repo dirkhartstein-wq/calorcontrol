@@ -169,6 +169,16 @@ public struct ThermostatCardView: View {
                         .foregroundColor((device.isBoost == true) ? .red : .secondary)
                     }
                     
+                    if device.isLocked == true {
+                        HStack(spacing: 3) {
+                            Image(systemName: "lock.fill")
+                                .font(.caption2)
+                            Text("Tastensperre")
+                                .font(.caption2.bold())
+                        }
+                        .foregroundColor(.blue)
+                    }
+                    
                     if settingsManager.settings.showBatteryStatusOnCard && (device.isLowBattery == true) {
                         HStack(spacing: 3) {
                             Image(systemName: "battery.25")
