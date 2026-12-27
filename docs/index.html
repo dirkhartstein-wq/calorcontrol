@@ -1,123 +1,195 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-active-lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CalorControl – Eqiva eQ-3 BLE | Privacy &amp; Support</title>
+    <title>CalorControl – Eqiva &amp; eQ-3 Bluetooth Thermostat App für iPhone &amp; iPad (Calor BT Alternative)</title>
+    <meta name="description" content="Die moderne iOS- &amp; iPadOS-App für Eqiva / eQ-3 CC-RT-BLE Bluetooth-Heizkörperthermostate: 24h-Tagesübersicht, eigene Siri-Szenen, interaktive Widgets, Heizverlauf &amp; CSV, Demo-Modus &amp; Hilfe bei F3/F5 und Offline-Problemen. 100 % lokal, kein Abo.">
+    <link rel="canonical" href="https://dirkhartstein-wq.github.io/calorcontrol/">
+    <meta name="apple-itunes-app" content="app-id=6828769525">
+    <meta name="theme-color" content="#ff6b00">
+    <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+
+    <!-- OpenGraph & Twitter Card -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CalorControl">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:locale:alternate" content="en_GB">
+    <meta property="og:url" content="https://dirkhartstein-wq.github.io/calorcontrol/">
+    <meta property="og:title" content="CalorControl – Moderne iOS-App für Eqiva &amp; eQ-3 Bluetooth-Thermostate">
+    <meta property="og:description" content="Die 100 % lokale Alternative zu Calor BT: 24h-Tagesübersicht, eigene Siri-Szenen, interaktive Widgets, Heizverlauf &amp; CSV, Thermostat-Finder und Demo-Modus – ohne Abo.">
+    <meta property="og:image" content="https://dirkhartstein-wq.github.io/calorcontrol/docs/images/og-preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="CalorControl App-Vorschau für iPhone und iPad">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="CalorControl – Moderne iOS-App für Eqiva &amp; eQ-3 Bluetooth-Thermostate">
+    <meta name="twitter:description" content="Die 100 % lokale Alternative zu Calor BT: 24h-Tagesübersicht, eigene Siri-Szenen, interaktive Widgets, Heizverlauf &amp; CSV, Thermostat-Finder und Demo-Modus – ohne Abo.">
+    <meta name="twitter:image" content="https://dirkhartstein-wq.github.io/calorcontrol/docs/images/og-preview.png">
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "name": "CalorControl",
+          "alternateName": "CalorControl – Eqiva eQ-3 BLE",
+          "description": "Moderne, 100 % lokale iOS- und iPadOS-App für Eqiva und eQ-3 CC-RT-BLE Bluetooth-Heizkörperthermostate mit 24h-Tagesübersicht, eigenen Siri-Szenen, interaktiven Widgets, Heizverlauf, CSV-Export, Thermostat-Finder und Demo-Modus.",
+          "applicationCategory": "UtilitiesApplication",
+          "operatingSystem": "iOS 16+, iPadOS 16+, macOS (Apple Silicon)",
+          "softwareVersion": "1.9.0",
+          "inLanguage": ["de", "en"],
+          "url": "https://dirkhartstein-wq.github.io/calorcontrol/",
+          "downloadUrl": "https://apps.apple.com/de/app/id6828769525",
+          "installUrl": "https://apps.apple.com/de/app/id6828769525",
+          "image": "https://dirkhartstein-wq.github.io/calorcontrol/docs/images/og-preview.png",
+          "screenshot": [
+            "https://dirkhartstein-wq.github.io/calorcontrol/docs/images/shot-01-de.webp",
+            "https://dirkhartstein-wq.github.io/calorcontrol/docs/images/shot-02-de.webp",
+            "https://dirkhartstein-wq.github.io/calorcontrol/docs/images/shot-03-de.webp"
+          ],
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "CalorControl Basis (1 Thermostat)",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            {
+              "@type": "Offer",
+              "name": "CalorControl Pro (Einmalkauf, unbegrenzte Thermostate, inkl. Familienfreigabe)",
+              "price": "3.99",
+              "priceCurrency": "EUR"
+            }
+          ],
+          "author": {
+            "@type": "Person",
+            "name": "Dirk Hartstein"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "inLanguage": "de",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Ist CalorControl eine gute Calor-BT-Alternative für iPhone und iPad?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Ja. CalorControl wurde speziell als moderne, lokal arbeitende Alternative für Eqiva / eQ-3 CC-RT-BLE Bluetooth-Heizkörperthermostate auf iPhone (ab iOS 16), iPad (ab iPadOS 16) und Apple-Silicon-Macs entwickelt – ohne Cloud-Konto, ohne Bridge und ohne Abonnement. Enthalten sind unter anderem eine 24h-Tagesübersicht, eigene Szenen mit Siri, interaktive Widgets, Urlaubs-Planer, Heizverlauf mit CSV-Export und ein Demo-Modus. Das erste Thermostat ist dauerhaft kostenlos."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Warum wird mein Eqiva / eQ-3 Thermostat als Offline angezeigt, obwohl das Display funktioniert?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Beim eQ-3 CC-RT-BLE laufen Heizregelung/Display und der Bluetooth-Chip getrennt. Häufigste Ursachen sind ein eingefrorenes Funkmodul (eine Batterie kurz für 5–10 Sekunden herausnehmen und wieder einsetzen – Pairing und Wochenpläne bleiben erhalten) oder eine Blockade durch ein zweites Gerät, da das Thermostat immer nur eine Bluetooth-Verbindung gleichzeitig erlaubt (z. B. iPad, anderes Smartphone oder die alte Calor-BT-App im Hintergrund)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Was bedeuten die eQ-3 Fehlercodes F1, F2, F3, F5 sowie InS / AdA?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "InS / AdA: Nach dem Batteriewechsel einmal kurz auf das Stellrad drücken, um die Adaptierfahrt zu starten. F1 (Ventil schwergängig): Ventilstift mehrmals vorsichtig eindrücken. F2 (Stellbereich zu groß): Überwurfmutter fester anziehen oder Adapterring prüfen. F3 (Stellbereich zu klein): Ventilstift hängt oder Ventilhub ist zu kurz. F5 (Adaptier-/Lastfehler): Oft durch klemmenden Stift oder spannungsschwache Akkus verursacht – Batterien 5–10 Sekunden entnehmen, frische 1,5-V-Alkaline-Batterien einsetzen und Adaptierfahrt wiederholen."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Welche Batterien oder Akkus funktionieren im eQ-3 Thermostat am besten (1,2-V vs. 1,5-V)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Zwei 1,5-V-Alkaline-Batterien (LR6/AA) liefern 3,0 V. Normale 1,2-V-NiMH-Akkus liefern nur 2,4 V – unter Last (Stellmotor plus Bluetooth) bricht die Spannung häufig ein, ohne dass das Thermostat rechtzeitig eine Batterie-Warnung zeigt. Empfohlen werden frische 1,5-V-Alkaline-Batterien (meist 1–2 Heizperioden) oder echte 1,5-V-Lithium-Ionen-AA-Akkus mit 1,1-V-Warnstufe."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Wie funktionieren Homescreen-Widgets, Widget-Buttons und Siri-Ein-Satz-Befehle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Auf dem Homescreen lange auf eine freie Fläche tippen, auf + bzw. Widget hinzufügen gehen und CalorControl (klein für 1 Raum oder mittel für bis zu 4 Räume) wählen. Ab iOS 17 lassen sich Temperatur (– / +) und Boost direkt im Widget steuern. Für Siri ohne App-Namen in der Apple Kurzbefehle-App eine Aktion CalorControl → Temperatur einstellen mit festem Raum und Zielwert anlegen und den Kurzbefehl z. B. Wohnzimmer auf 21 Grad nennen."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Warum zeigt CalorControl keine gemessene Raumtemperatur (IST) an?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Das Eqiva / eQ-3 CC-RT-BLE überträgt per Bluetooth technisch ausschließlich Solltemperatur, Ventilöffnung (%) und Status-Flags – jedoch keine gemessene Raumtemperatur. Für künftige Multi-Brand-Thermostate wie Eurotronic Comet Blue (ab Version 2.0.0) ist die Anzeige und Aufzeichnung der echten IST-Temperatur eingeplant."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+
     <style>
         :root {
             --primary: #ff6b00;
-            --bg: #f8f9fa;
+            --primary-dark: #e64a19;
+            --primary-soft: rgba(255, 107, 0, 0.11);
+            --primary-border: rgba(255, 107, 0, 0.32);
+            --bg: #f6f7f9;
+            --bg-elevated: #ffffff;
             --card-bg: #ffffff;
-            --text: #1c1c1e;
-            --muted: #6c6c70;
-            --border: #e5e5ea;
+            --card-subtle: #f1f3f6;
+            --nav-bg: rgba(246, 247, 249, 0.84);
+            --text: #15171c;
+            --text-secondary: #4e5563;
+            --muted: #6c7382;
+            --border: #e3e6ec;
+            --shadow-sm: 0 2px 10px rgba(15, 20, 30, 0.05);
+            --shadow-md: 0 12px 34px rgba(15, 20, 30, 0.09);
+            --shadow-lg: 0 22px 54px rgba(15, 20, 30, 0.16);
+            --green: #1f9d55;
+            --green-soft: rgba(31, 157, 85, 0.12);
+            --indigo: #4f46e5;
+            --teal: #0d9488;
+            --rose: #e11d48;
+            --amber: #d97706;
+            --radius: 18px;
+            --max-w: 1120px;
         }
         @media (prefers-color-scheme: dark) {
             :root {
-                --bg: #121214;
-                --card-bg: #1c1c1e;
-                --text: #f2f2f7;
-                --muted: #98989d;
-                --border: #2c2c2e;
+                --bg: #0c0e13;
+                --bg-elevated: #14171f;
+                --card-bg: #151922;
+                --card-subtle: #1c212c;
+                --nav-bg: rgba(12, 14, 19, 0.84);
+                --text: #f3f5f8;
+                --text-secondary: #c2c8d4;
+                --muted: #8f98a8;
+                --border: #262c3a;
+                --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+                --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.35);
+                --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.55);
+                --primary-soft: rgba(255, 122, 26, 0.15);
+                --primary-border: rgba(255, 140, 43, 0.42);
+                --green: #34d399;
+                --green-soft: rgba(52, 211, 153, 0.14);
             }
         }
         * {
             box-sizing: border-box;
         }
+        html {
+            scroll-behavior: smooth;
+        }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            line-height: 1.6;
             margin: 0;
             padding: 0;
-        }
-        header {
-            background: linear-gradient(135deg, #ff7a00, #e64a19);
-            color: white;
-            padding: 40px 20px 52px 20px;
-            text-align: center;
-            position: relative;
-        }
-        .lang-switch {
-            display: inline-flex;
-            background: rgba(0, 0, 0, 0.20);
-            border-radius: 999px;
-            padding: 4px;
-            margin-bottom: 16px;
-            gap: 4px;
-        }
-        .lang-switch button {
-            border: none;
-            background: transparent;
-            color: rgba(255, 255, 255, 0.85);
-            font-weight: 700;
-            font-size: 0.85rem;
-            padding: 6px 14px;
-            border-radius: 999px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .lang-switch button.active {
-            background: #ffffff;
-            color: #e64a19;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.18);
-        }
-        header h1 {
-            margin: 0 0 8px 0;
-            font-size: 2rem;
-            letter-spacing: -0.02em;
-        }
-        header p {
-            margin: 0;
-            opacity: 0.94;
-            font-size: 1.05rem;
-        }
-        main {
-            max-width: 820px;
-            margin: -28px auto 60px auto;
-            padding: 0 20px;
-        }
-        .card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 28px;
-            margin-bottom: 24px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-        }
-        h2 {
-            margin-top: 0;
-            color: var(--primary);
-            font-size: 1.35rem;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 10px;
-        }
-        h3 {
-            margin-top: 20px;
-            margin-bottom: 6px;
-            font-size: 1.05rem;
-        }
-        p, ul {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
             color: var(--text);
-            margin-top: 8px;
-        }
-        .badge {
-            display: inline-block;
-            background: rgba(52, 199, 89, 0.15);
-            color: #28a745;
-            font-weight: 600;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 0.85rem;
-            margin-bottom: 12px;
-        }
-        .disclaimer {
-            font-size: 0.88rem;
-            color: var(--muted);
-            text-align: center;
-            padding: 16px;
+            line-height: 1.58;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: clip;
         }
         a {
             color: var(--primary);
@@ -126,162 +198,1698 @@
         a:hover {
             text-decoration: underline;
         }
-        .beta-box {
-            background: rgba(255, 107, 0, 0.08);
-            border-left: 3px solid var(--primary);
-            border-radius: 12px;
-            padding: 16px 18px;
-            margin-top: 16px;
+        img {
+            max-width: 100%;
+            height: auto;
+            display: block;
         }
-        .beta-box p {
-            margin: 6px 0 8px 0;
-            font-size: 0.95rem;
-        }
+
+        /* Language toggling */
         [data-lang="en"] { display: none; }
         html[data-active-lang="en"] [data-lang="de"] { display: none; }
         html[data-active-lang="en"] [data-lang="en"] { display: block; }
-        html[data-active-lang="en"] span[data-lang="en"] { display: inline; }
-        html[data-active-lang="de"] span[data-lang="de"] { display: inline; }
+        html[data-active-lang="en"] span[data-lang="en"],
+        html[data-active-lang="en"] a[data-lang="en"] { display: inline-flex; }
+        html[data-active-lang="de"] span[data-lang="de"],
+        html[data-active-lang="de"] a[data-lang="de"] { display: inline-flex; }
+        html[data-active-lang="en"] nav a[data-lang="en"] { display: inline-block; }
+        html[data-active-lang="de"] nav a[data-lang="de"] { display: inline-block; }
+
+        .container {
+            width: 100%;
+            max-width: var(--max-w);
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Sticky Navbar */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: var(--nav-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+        }
+        .topbar-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 62px;
+            padding: 8px 0;
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text);
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+        }
+        .brand:hover {
+            text-decoration: none;
+        }
+        .brand img {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+        }
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+        .nav-links a {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color 0.15s ease;
+            white-space: nowrap;
+        }
+        .nav-links a:hover {
+            color: var(--primary);
+            text-decoration: none;
+        }
+        .lang-switch {
+            display: inline-flex;
+            background: var(--card-subtle);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 3px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .lang-switch button {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.78rem;
+            padding: 5px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+        .lang-switch button.active {
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(255, 107, 0, 0.35);
+        }
+
+        @media (max-width: 780px) {
+            .nav-links {
+                display: none;
+            }
+        }
+
+        /* Hero Section */
+        .hero {
+            position: relative;
+            padding: 48px 0 56px 0;
+            overflow: hidden;
+            background:
+                radial-gradient(640px 380px at 82% 28%, rgba(255, 107, 0, 0.14), transparent 70%),
+                radial-gradient(460px 320px at 14% 12%, rgba(230, 74, 25, 0.08), transparent 70%);
+        }
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            gap: 44px;
+            align-items: center;
+        }
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            border: 1px solid var(--primary-border);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.83rem;
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+        @media (prefers-color-scheme: dark) {
+            .eyebrow {
+                color: #ffab66;
+            }
+        }
+        .eyebrow-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary);
+        }
+        .hero h1 {
+            margin: 0 0 16px 0;
+            font-size: clamp(2rem, 3.8vw, 3rem);
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            font-weight: 800;
+        }
+        .hero h1 .accent {
+            color: var(--primary);
+        }
+        .hero-sub {
+            margin: 0 0 26px 0;
+            font-size: clamp(1rem, 1.4vw, 1.14rem);
+            color: var(--text-secondary);
+            max-width: 58ch;
+        }
+        .cta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .btn-store {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #111318;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 13px;
+            padding: 12px 20px;
+            font-weight: 600;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        @media (prefers-color-scheme: dark) {
+            .btn-store {
+                background: #ffffff;
+                color: #111318;
+                border-color: transparent;
+            }
+        }
+        .btn-store:hover {
+            transform: translateY(-1px);
+            text-decoration: none;
+            opacity: 0.94;
+        }
+        .btn-store-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            text-align: left;
+        }
+        .btn-store-text small {
+            font-size: 0.68rem;
+            font-weight: 500;
+            opacity: 0.82;
+        }
+        .btn-store-text strong {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 13px 20px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text);
+            font-weight: 600;
+            font-size: 0.96rem;
+            box-shadow: var(--shadow-sm);
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+        .btn-secondary:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            text-decoration: none;
+            transform: translateY(-1px);
+        }
+        .btn-primary-orange {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ff7a00, #e64a19);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.95rem;
+            box-shadow: 0 8px 20px rgba(230, 74, 25, 0.28);
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+        .btn-primary-orange:hover {
+            transform: translateY(-1px);
+            opacity: 0.95;
+            text-decoration: none;
+        }
+        .trust-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        .trust-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .trust-check {
+            color: var(--green);
+            font-weight: 800;
+        }
+
+        /* Hero Visuals */
+        .hero-visual {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px 0;
+            min-height: 440px;
+        }
+        .hero-phone {
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: #0d1016;
+            box-shadow: var(--shadow-lg);
+        }
+        .hero-phone-main {
+            position: relative;
+            z-index: 2;
+            width: 248px;
+            transform: translateX(-28px);
+        }
+        .hero-phone-back {
+            position: absolute;
+            z-index: 1;
+            width: 222px;
+            transform: translateX(74px) translateY(22px);
+            opacity: 0.96;
+        }
+        @media (max-width: 900px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
+                gap: 32px;
+                text-align: left;
+            }
+            .hero-visual {
+                min-height: 390px;
+            }
+            .hero-phone-main {
+                width: 215px;
+                transform: translateX(-34px);
+            }
+            .hero-phone-back {
+                width: 192px;
+                transform: translateX(58px) translateY(18px);
+            }
+        }
+        @media (max-width: 480px) {
+            .hero {
+                padding: 32px 0 40px 0;
+            }
+            .hero-visual {
+                min-height: 340px;
+            }
+            .hero-phone-main {
+                width: 186px;
+                transform: translateX(-28px);
+            }
+            .hero-phone-back {
+                width: 166px;
+                transform: translateX(50px) translateY(16px);
+            }
+        }
+
+        /* Section spacing */
+        .section {
+            padding: 46px 0;
+            scroll-margin-top: 76px;
+        }
+        .section-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+        .section-head h2 {
+            margin: 0 0 6px 0;
+            font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+            letter-spacing: -0.025em;
+            line-height: 1.2;
+        }
+        .section-head p {
+            margin: 0;
+            color: var(--text-secondary);
+            max-width: 62ch;
+            font-size: 0.98rem;
+        }
+
+        /* Gallery */
+        .gallery-controls {
+            display: inline-flex;
+            gap: 8px;
+        }
+        .gallery-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-sm);
+            transition: border-color 0.15s ease, color 0.15s ease;
+        }
+        .gallery-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .gallery-strip {
+            display: flex;
+            gap: 18px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            padding: 6px 4px 18px 4px;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+        }
+        .shot-card {
+            flex: 0 0 242px;
+            scroll-snap-align: start;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 10px 10px 14px 10px;
+            box-shadow: var(--shadow-sm);
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            text-align: left;
+            color: inherit;
+            font-family: inherit;
+        }
+        .shot-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary-border);
+        }
+        .shot-card img {
+            width: 100%;
+            border-radius: 14px;
+            margin-bottom: 10px;
+            background: #10131a;
+        }
+        .shot-card strong {
+            display: block;
+            font-size: 0.9rem;
+            line-height: 1.3;
+            margin-bottom: 2px;
+        }
+        .shot-card span {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+
+        /* Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+        @media (max-width: 980px) {
+            .features-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 560px) {
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .feature-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+        }
+        .feature-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+            color: #ffffff;
+        }
+        .ic-orange { background: linear-gradient(135deg, #ff7a00, #e64a19); }
+        .ic-indigo { background: linear-gradient(135deg, #6366f1, #4338ca); }
+        .ic-teal { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+        .ic-rose { background: linear-gradient(135deg, #f43f5e, #be123c); }
+        .ic-blue { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .ic-green { background: linear-gradient(135deg, #22c55e, #15803d); }
+        .ic-purple { background: linear-gradient(135deg, #a855f7, #7e22ce); }
+        .ic-amber { background: linear-gradient(135deg, #f59e0b, #b45309); }
+        .feature-card h3 {
+            margin: 0 0 6px 0;
+            font-size: 1rem;
+            line-height: 1.3;
+        }
+        .feature-card p {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+        }
+
+        /* Generic Cards */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            box-shadow: var(--shadow-sm);
+        }
+        .card h2 {
+            margin: 0 0 12px 0;
+            font-size: 1.4rem;
+            color: var(--text);
+            letter-spacing: -0.02em;
+        }
+        .card h3 {
+            margin: 20px 0 6px 0;
+            font-size: 1.03rem;
+        }
+        .card p, .card ul {
+            color: var(--text-secondary);
+            margin: 8px 0;
+        }
+        .card ul {
+            padding-left: 20px;
+        }
+        .card li {
+            margin-bottom: 6px;
+        }
+        .card code {
+            background: var(--card-subtle);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.88em;
+            color: var(--text);
+        }
+
+        /* Comparison Table */
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--card-bg);
+            box-shadow: var(--shadow-sm);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 540px;
+        }
+        th, td {
+            padding: 13px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.92rem;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        th {
+            background: var(--card-subtle);
+            font-weight: 700;
+            color: var(--text);
+        }
+        th.col-cc, td.col-cc {
+            background: var(--primary-soft);
+            font-weight: 600;
+            color: var(--text);
+        }
+        .yes { color: var(--green); font-weight: 800; }
+        .no { color: var(--muted); }
+
+        /* FAQ Accordion */
+        .faq-list {
+            display: grid;
+            gap: 12px;
+        }
+        .faq-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .faq-item[open] {
+            border-color: var(--primary-border);
+        }
+        .faq-item summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 17px 20px;
+            font-weight: 700;
+            font-size: 0.99rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--text);
+        }
+        .faq-item summary::-webkit-details-marker {
+            display: none;
+        }
+        .faq-item summary::after {
+            content: "+";
+            font-size: 1.35rem;
+            font-weight: 500;
+            color: var(--primary);
+            flex-shrink: 0;
+            line-height: 1;
+            transition: transform 0.16s ease;
+        }
+        .faq-item[open] summary::after {
+            content: "−";
+        }
+        .faq-body {
+            padding: 0 20px 18px 20px;
+            color: var(--text-secondary);
+            font-size: 0.94rem;
+            border-top: 1px solid var(--border);
+        }
+        .faq-body p {
+            margin: 12px 0 6px 0;
+        }
+        .faq-body ul, .faq-body ol {
+            margin: 8px 0 4px 0;
+            padding-left: 20px;
+        }
+        .faq-body li {
+            margin-bottom: 6px;
+        }
+
+        /* Two-column split (Devices/Beta & Pricing) */
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+        @media (max-width: 780px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+        .beta-box {
+            background: linear-gradient(135deg, rgba(255, 107, 0, 0.10), rgba(230, 74, 25, 0.05));
+            border: 1px solid var(--primary-border);
+            border-radius: var(--radius);
+            padding: 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+        }
+        .beta-tag {
+            display: inline-block;
+            align-self: flex-start;
+            background: var(--primary);
+            color: #ffffff;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+        .beta-box h3 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: var(--text);
+        }
+        .beta-box p {
+            margin: 0;
+            font-size: 0.94rem;
+            color: var(--text-secondary);
+        }
+
+        /* Pricing */
+        .price-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 26px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .price-card.featured {
+            border-color: var(--primary);
+            box-shadow: 0 10px 30px rgba(255, 107, 0, 0.14);
+        }
+        .price-val {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+        }
+        .price-val span {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--muted);
+        }
+        .price-list {
+            list-style: none;
+            padding: 0;
+            margin: 4px 0 8px 0;
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+        }
+        .price-list li {
+            margin-bottom: 8px;
+            padding-left: 22px;
+            position: relative;
+        }
+        .price-list li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: var(--green);
+            font-weight: 800;
+        }
+        .badge-green {
+            display: inline-block;
+            background: var(--green-soft);
+            color: var(--green);
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            margin-bottom: 12px;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 28px 0 42px 0;
+            margin-top: 28px;
+            font-size: 0.87rem;
+            color: var(--muted);
+            text-align: center;
+        }
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px 20px;
+            margin-bottom: 12px;
+        }
+        .footer-links a {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Lightbox */
+        dialog.lightbox {
+            border: none;
+            padding: 0;
+            background: transparent;
+            max-width: min(92vw, 480px);
+            width: 100%;
+            overflow: visible;
+        }
+        dialog.lightbox::backdrop {
+            background: rgba(8, 10, 14, 0.84);
+            backdrop-filter: blur(6px);
+        }
+        .lightbox-inner {
+            position: relative;
+            background: #10131a;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 22px;
+            padding: 12px;
+            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+        }
+        .lightbox-inner img {
+            width: 100%;
+            max-height: 80vh;
+            object-fit: contain;
+            border-radius: 14px;
+        }
+        .lightbox-caption {
+            color: #e4e7ee;
+            font-size: 0.88rem;
+            text-align: center;
+            padding: 10px 8px 4px 8px;
+            margin: 0;
+        }
+        .lightbox-close {
+            position: absolute;
+            top: -14px;
+            right: -14px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: #1b1f29;
+            color: #ffffff;
+            font-size: 1.25rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
     </style>
 </head>
 <body>
 
-<header>
-    <div class="lang-switch" role="group" aria-label="Language">
-        <button id="btn-de" type="button" class="active" onclick="setLang('de')">🇩🇪 Deutsch</button>
-        <button id="btn-en" type="button" onclick="setLang('en')">🇬🇧 English</button>
+<header class="topbar">
+    <div class="container topbar-inner">
+        <a href="#top" class="brand">
+            <img src="images/app-icon.png" alt="CalorControl App-Icon" width="32" height="32">
+            <span>CalorControl</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Navigation">
+            <a href="#features" data-lang="de">Funktionen</a>
+            <a href="#gallery" data-lang="de">Galerie</a>
+            <a href="#faq" data-lang="de">Hilfe &amp; FAQ</a>
+            <a href="#privacy" data-lang="de">Datenschutz</a>
+            <a href="#support" data-lang="de">Support</a>
+
+            <a href="#features" data-lang="en">Features</a>
+            <a href="#gallery" data-lang="en">Screenshots</a>
+            <a href="#faq" data-lang="en">FAQ</a>
+            <a href="#privacy" data-lang="en">Privacy</a>
+            <a href="#support" data-lang="en">Support</a>
+        </nav>
+
+        <div class="lang-switch" role="group" aria-label="Language switch">
+            <button id="btn-de" type="button" class="active" onclick="setLang('de')">DE</button>
+            <button id="btn-en" type="button" onclick="setLang('en')">EN</button>
+        </div>
     </div>
-
-    <h1 data-lang="de">CalorControl – für Eqiva eQ-3 BLE</h1>
-    <p data-lang="de">Smarte Bluetooth-Steuerung für iPhone &amp; iPad • Datenschutzerklärung &amp; App-Support</p>
-
-    <h1 data-lang="en">CalorControl – Eqiva eQ-3 Heating</h1>
-    <p data-lang="en">Smart Bluetooth Radiator Control for iPhone &amp; iPad • Privacy Policy &amp; App Support</p>
 </header>
 
-<main>
-    <!-- GERMAN CONTENT -->
-    <div data-lang="de">
-        <section class="card">
-            <span class="badge">✓ 100 % Datenschutz – Keine Datenerhebung</span>
-            <h2>Datenschutzerklärung (Privacy Policy)</h2>
-            <p>Der Schutz Ihrer persönlichen Daten hat für uns höchste Priorität. Die App <strong>CalorControl – für Eqiva eQ-3 BLE</strong> wurde nach dem Prinzip der maximalen Datensparsamkeit entwickelt.</p>
+<div id="top"></div>
 
-            <h3>1. Keine Erhebung personenbezogener Daten</h3>
-            <p>Die App erhebt, speichert, überträgt oder verkauft <strong>keinerlei personenbezogene Daten</strong>, Nutzungsstatistiken, Standortdaten oder Diagnosedaten an uns oder an Dritte. Es sind keine Analyse-, Werbe- oder Tracking-SDKs integriert.</p>
-
-            <h3>2. Lokale Bluetooth-Kommunikation (BLE)</h3>
-            <p>Die App nutzt Bluetooth Low Energy (BLE) ausschließlich zur direkten, lokalen Kommunikation zwischen Ihrem iPhone/iPad und Ihren Bluetooth-Heizkörperthermostaten (eQ-3 / Eqiva CC-RT-BLE). Sämtliche Steuerbefehle (Temperaturen, Modi, 7-Tage-Wochenprogramme) verbleiben ausschließlich lokal und bleiben offline verfügbar.</p>
-
-            <h3>3. Lokale Speicherung, iCloud-Synchronisation &amp; Direktübertragung</h3>
-            <ul>
-                <li><strong>Lokale Speicherung:</strong> Ihre Raumbezeichnungen, Thermostat-Zuordnungen, letzten Online-Zustände und 7-Tage-Heizprogramme werden lokal auf Ihrem Endgerät sowie im geschützten iOS-Schlüsselbund (Keychain) gespeichert.</li>
-                <li><strong>iCloud-Sicherung (optional):</strong> Wenn Sie die Sicherungsfunktion nutzen, werden Ihre Backup-Dateien sowie Design-Einstellungen ausschließlich in Ihrem persönlichen Apple-iCloud-Konto abgelegt. Wir als Entwickler haben zu keinem Zeitpunkt Zugriff auf Ihre iCloud-Daten.</li>
-                <li><strong>Lokales Netzwerk (Peer-to-Peer Sync):</strong> Die optionale Direktübertragung zwischen Ihrem iPhone und iPad nutzt Apples <em>MultipeerConnectivity</em> im lokalen WLAN/Bluetooth. Dabei verlassen keine Daten Ihr Heimnetzwerk.</li>
-            </ul>
-
-            <h3>4. Ihre Rechte &amp; Datenlöschung</h3>
-            <p>Da sämtliche Konfigurationsdaten ausschließlich auf Ihrem Gerät bzw. in Ihrer eigenen iCloud gespeichert werden, haben Sie jederzeit die volle Kontrolle. Sie können einzelne Geräte oder Sicherungen direkt in der App löschen oder durch Deinstallation der App entfernen.</p>
-        </section>
-
-        <section class="card">
-            <h2>Unterstützte Geräte &amp; Systemübersicht</h2>
-            <ul>
-                <li><strong>Heizkörperthermostate:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Modell N &amp; baugleiche eQ-3 BLE-Serien inkl. PIN-Pairing).</li>
-                <li><strong>iPhone (ab iOS 16):</strong> Alle kompakten Modelle (iPhone SE, mini, XR/XS) sowie aktuelle iPhones inklusive Dynamic Island &amp; iPhone-Duo-Layouts.</li>
-                <li><strong>iPad (ab iPadOS 16):</strong> Angepasstes Mehrspalten-Layout für iPad mini, iPad, iPad Air und iPad Pro 11" / 13" (inkl. Split View &amp; Stage Manager).</li>
-                <li><strong>Mac:</strong> Nativ ausführbar auf Macs mit Apple Silicon (M1 / M2 / M3 / M4).</li>
-                <li><strong>v1.5.0-Funktionen:</strong> Homescreen- &amp; Sperrbildschirm-Widgets, Siri &amp; Apple Kurzbefehle, Urlaubsmodus, Alle-Räume-Szenen und 7-Tage-Wochenprogramme.</li>
-            </ul>
-            <div class="beta-box">
-                <strong>Weitere Bluetooth-Thermostate – Beta-Tester gesucht</strong>
-                <p>Du nutzt ein anderes Bluetooth-Heizkörperthermostat – z. B. <strong>Eurotronic Comet Blue</strong> (oder baugleiche Modelle wie SilverCrest, Sygonix, Xavax oder Aldi) – und möchtest beim Testen einer künftigen Unterstützung über Apple TestFlight helfen? Da wir selbst nur eQ-3-Hardware im Einsatz haben, freuen wir uns über eine kurze Nachricht:</p>
-                <a href="mailto:calorcontrol@posteo.de?subject=CalorControl%20Beta-Test%20weitere%20Thermostate"><strong>Unverbindlich als Beta-Tester melden &rarr;</strong></a>
+<!-- ==================== GERMAN CONTENT ==================== -->
+<main data-lang="de">
+    <!-- Hero DE -->
+    <section class="hero">
+        <div class="container hero-grid">
+            <div>
+                <div class="eyebrow">
+                    <span class="eyebrow-dot" aria-hidden="true"></span>
+                    Neu in v1.9.0 &bull; iPhone, iPad &amp; Mac (Apple Silicon)
+                </div>
+                <h1>CalorControl – Die moderne App für <span class="accent">Eqiva &amp; eQ-3</span> Bluetooth-Thermostate</h1>
+                <p class="hero-sub">
+                    Die schnelle, 100 % lokale Alternative zu <strong>Calor BT</strong>: 24h-Tagesübersicht, eigene Siri-Szenen, interaktive Widgets, Heizverlauf &amp; CSV-Export, Thermostat-Finder und interaktiver Demo-Modus – ganz ohne Cloud-Zwang, Bridge oder Abo.
+                </p>
+                <div class="cta-row">
+                    <a class="btn-store" href="https://apps.apple.com/de/app/id6828769525" target="_blank" rel="noopener">
+                        <svg width="22" height="26" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true">
+                            <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/>
+                        </svg>
+                        <span class="btn-store-text">
+                            <small>Laden im</small>
+                            <strong>App Store</strong>
+                        </span>
+                    </a>
+                    <a class="btn-secondary" href="#faq">Hilfe &amp; Fehlercodes (FAQ)</a>
+                </div>
+                <div class="trust-row">
+                    <span class="trust-item"><span class="trust-check">✓</span> 1 Thermostat gratis</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> Pro einmalig 3,99 € (kein Abo)</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> Familienfreigabe (bis 6 Pers.)</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> 100 % lokal &amp; 0 Tracking</span>
+                </div>
             </div>
-        </section>
 
-        <section class="card">
-            <h2>Lizenzmodell &amp; CalorControl Pro (In-App-Kauf)</h2>
-            <p>Die Nutzung von <strong>CalorControl</strong> inklusive aller Steuerungs- und Zeitplanfunktionen ist für das <strong>1. Thermostat dauerhaft kostenlos</strong>. Für Haushalte mit <strong>2 oder mehr Thermostaten</strong> schaltet ein einmaliger In-App-Kauf (<strong>CalorControl Pro – 3,99 € Einmalkauf</strong>, kein Abonnement) unbegrenzt viele Geräte frei – <strong>inklusive Apple-Familienfreigabe</strong> für bis zu 6 Personen in Ihrem Haushalt. Die Kaufabwicklung erfolgt ausschließlich über den offiziellen Apple App Store (StoreKit).</p>
-        </section>
-
-        <section class="card" id="support-de">
-            <h2>Support &amp; Kontakt (Impressum)</h2>
-            <p>Bei Fragen zur App, Funktionswünschen oder Problemen bei der Kopplung Ihrer Thermostate erreichen Sie den Support jederzeit per E-Mail (oder direkt aus der App über <em>„Support kontaktieren“</em> inklusive Diagnoselog):</p>
-            <p>
-                <strong>Verantwortlich:</strong> Dirk Hartstein<br>
-                <strong>Support-E-Mail:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
-            </p>
-        </section>
-
-        <div class="disclaimer">
-            Stand: Dezember 2026 • Hinweis: <strong>CalorControl</strong> ist eine unabhängige Drittanbieter-App und steht in keiner wirtschaftlichen oder organisatorischen Verbindung zur eQ-3 AG oder der Marke Eqiva. Alle genannten Markennamen dienen ausschließlich der Beschreibung der Gerätekompatibilität.
-        </div>
-    </div>
-
-    <!-- ENGLISH CONTENT -->
-    <div data-lang="en">
-        <section class="card">
-            <span class="badge">✓ 100% Privacy – Zero Data Collection</span>
-            <h2>Privacy Policy</h2>
-            <p>Protecting your privacy is our highest priority. <strong>CalorControl – Eqiva eQ-3 Heating</strong> was built on the principle of strict data minimization.</p>
-
-            <h3>1. No Personal Data Collection</h3>
-            <p>The app does <strong>not collect, store, transmit, or sell any personal data</strong>, usage analytics, location data, or diagnostics to us or third parties. There are no analytics, advertising, or tracking SDKs integrated.</p>
-
-            <h3>2. Local Bluetooth Communication (BLE)</h3>
-            <p>The app uses Bluetooth Low Energy (BLE) exclusively for direct, local communication between your iPhone/iPad and your Bluetooth radiator thermostats (eQ-3 / Eqiva CC-RT-BLE). All heating commands (temperatures, modes, 7-day weekly schedules) stay completely local and remain accessible offline.</p>
-
-            <h3>3. Local Storage, iCloud Sync &amp; Direct Transfer</h3>
-            <ul>
-                <li><strong>Local Storage:</strong> Room names, thermostat pairings, last online states, and 7-day heating schedules are stored locally on your device and inside the encrypted iOS Keychain.</li>
-                <li><strong>iCloud Backup (Optional):</strong> When using backup &amp; sync, your backup files and appearance settings are stored exclusively in your private Apple iCloud account. As developers, we never have access to your iCloud data.</li>
-                <li><strong>Local Network (Peer-to-Peer Sync):</strong> Optional direct transfer between your iPhone and iPad uses Apple <em>MultipeerConnectivity</em> over local Wi-Fi/Bluetooth. No data leaves your home network.</li>
-            </ul>
-
-            <h3>4. Your Rights &amp; Data Deletion</h3>
-            <p>Since all configuration data is stored solely on your own devices and your personal iCloud, you are always in complete control. You can delete individual thermostats or backups directly in the app or remove all data by uninstalling the app.</p>
-        </section>
-
-        <section class="card">
-            <h2>Supported Devices &amp; System Requirements</h2>
-            <ul>
-                <li><strong>Radiator Thermostats:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Model N &amp; compatible eQ-3 BLE series including PIN pairing).</li>
-                <li><strong>iPhone (iOS 16+):</strong> All compact and modern iPhone models including Dynamic Island &amp; iPhone Duo layouts.</li>
-                <li><strong>iPad (iPadOS 16+):</strong> Responsive multi-column layout for iPad mini, iPad, iPad Air, and iPad Pro 11" / 13" (including Split View &amp; Stage Manager).</li>
-                <li><strong>Mac:</strong> Runs natively on Apple Silicon Macs (M1 / M2 / M3 / M4).</li>
-                <li><strong>Features (v1.5.0):</strong> Home &amp; Lock Screen Widgets, Siri &amp; Apple Shortcuts, Holiday &amp; Away Mode, All-Rooms Scenes, and 7-day weekly schedules.</li>
-            </ul>
-            <div class="beta-box">
-                <strong>Other Bluetooth Thermostats – Beta Testers Wanted</strong>
-                <p>Using another Bluetooth radiator thermostat — such as <strong>Eurotronic Comet Blue</strong> (or compatible models like SilverCrest, Sygonix, or Xavax) — and interested in helping test future support via Apple TestFlight? Since we only own eQ-3 hardware ourselves, we’d love to hear from you:</p>
-                <a href="mailto:calorcontrol@posteo.de?subject=CalorControl%20Beta%20Test%20Other%20Thermostats"><strong>Sign up as a beta tester via email &rarr;</strong></a>
+            <div class="hero-visual">
+                <div class="hero-phone hero-phone-back">
+                    <img src="images/shot-02-de.webp" alt="CalorControl 24h-Tagesübersicht aller Räume" width="520" height="1131" decoding="async">
+                </div>
+                <div class="hero-phone hero-phone-main">
+                    <img src="images/shot-01-de.webp" alt="CalorControl Dashboard mit Smart-Home-Kacheln und Szenen" width="520" height="1131" loading="eager" decoding="async">
+                </div>
             </div>
-        </section>
-
-        <section class="card">
-            <h2>Licensing &amp; CalorControl Pro (In-App Purchase)</h2>
-            <p><strong>CalorControl</strong> including all heating and scheduling features is <strong>free forever for your 1st thermostat</strong>. For households with <strong>2 or more thermostats</strong>, a one-time In-App Purchase (<strong>CalorControl Pro</strong>, no subscription) unlocks unlimited thermostats – <strong>including Apple Family Sharing</strong> for up to 6 household members. All purchases are processed securely through the official Apple App Store (StoreKit).</p>
-        </section>
-
-        <section class="card" id="support-en">
-            <h2>Support &amp; Contact</h2>
-            <p>For questions, feature requests, or help pairing your thermostats, reach out via email at any time (or directly from within the app via <em>“Contact Support”</em> including optional diagnostic logs):</p>
-            <p>
-                <strong>Developer:</strong> Dirk Hartstein<br>
-                <strong>Support Email:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
-            </p>
-        </section>
-
-        <div class="disclaimer">
-            Updated: December 2026 • Note: <strong>CalorControl</strong> is an independent third-party app and is not affiliated with eQ-3 AG or the Eqiva brand. All trademarks are used solely to describe hardware compatibility.
         </div>
-    </div>
+    </section>
+
+    <!-- Screenshot Gallery DE -->
+    <section class="section" id="gallery-de">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Einblicke in CalorControl v1.9.0</h2>
+                    <p>Alle Funktionen für iPhone und iPad – zum Vergrößern einfach auf einen Screenshot tippen.</p>
+                </div>
+                <div class="gallery-controls">
+                    <button class="gallery-btn" type="button" aria-label="Zurück scrollen" onclick="scrollGallery('gallery-strip-de', -1)">‹</button>
+                    <button class="gallery-btn" type="button" aria-label="Weiter scrollen" onclick="scrollGallery('gallery-strip-de', 1)">›</button>
+                </div>
+            </div>
+
+            <div class="gallery-strip" id="gallery-strip-de">
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-01-de.webp', 'Dashboard, Eigene Szenen & Raum-Abgleich')">
+                    <img src="images/shot-01-de.webp" alt="Dashboard, Eigene Szenen und Raum-Abgleich" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Dashboard &amp; Szenen</strong>
+                    <span>Smart-Home-Kacheln, Eigene Szenen &amp; Raum-Abgleich</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-02-de.webp', '24h-Tagesübersicht aller Räume')">
+                    <img src="images/shot-02-de.webp" alt="24h-Tagesübersicht aller Räume als Zeitleiste" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>24h-Tagesübersicht</strong>
+                    <span>Alle Räume auf einen Blick mit Live-Uhrzeitlinie</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-03-de.webp', 'Interaktive Widgets & Siri-Kurzbefehle')">
+                    <img src="images/shot-03-de.webp" alt="Interaktive Widgets und Siri-Kurzbefehle" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Widgets &amp; Siri</strong>
+                    <span>Temperatur &amp; Boost direkt auf dem Homescreen</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-04-de.webp', 'Heizverlauf, CSV-Export & Batterie-Monitor')">
+                    <img src="images/shot-04-de.webp" alt="Heizverlauf-Diagramme, CSV-Export und Batterie-Monitor" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Heizverlauf &amp; CSV</strong>
+                    <span>Swift Charts, Batterie-Status &amp; Signalstärke</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-05-de.webp', 'Stellrad, Thermostat finden & Urlaubsmodus')">
+                    <img src="images/shot-05-de.webp" alt="Kreisförmiges Stellrad, Thermostat finden und Urlaubsmodus" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Stellrad &amp; Urlaub</strong>
+                    <span>Taptic Feedback, Identify &amp; Rückkehrdatum</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-06-de.webp', '7-Tage-Wochenplan & eigene Vorlagen')">
+                    <img src="images/shot-06-de.webp" alt="7-Tage-Wochenplan mit eigenen Vorlagen und Klonen" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>7-Tage-Wochenplan</strong>
+                    <span>Eigene Vorlagen speichern &amp; auf Räume klonen</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Grid DE -->
+    <section class="section" id="features-de">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Alles drin für deinen Heizungsalltag</h2>
+                    <p>Entwickelt für maximale Übersicht, Stabilität und Datenschutz – direkt über Bluetooth Low Energy.</p>
+                </div>
+            </div>
+
+            <div class="features-grid">
+                <article class="feature-card">
+                    <div class="feature-icon ic-orange" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                    </div>
+                    <h3>24h-Tagesübersicht</h3>
+                    <p>Farbige Zeitleiste über alle Räume (Mo–So) mit Live-Uhrzeitlinie – sieh sofort, wann welcher Raum laut Wochenplan warm ist.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-purple" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    </div>
+                    <h3>Eigene Szenen &amp; Siri</h3>
+                    <p>Eigene Szenen wie „Filmabend“ oder „Gäste“ mit individuellen Raumregeln erstellen – in der Leiste oder per Siri starten.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-indigo" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    </div>
+                    <h3>Interaktive Widgets</h3>
+                    <p>Homescreen- &amp; Sperrbildschirm-Widgets mit Modus, Ventil-% und Batterie-Warnung. Ab iOS 17 direkt per – / + &amp; Boost schalten.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-teal" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </div>
+                    <h3>Thermostat finden &amp; Abgleich</h3>
+                    <p>Identifiziert baugleiche Thermostate per kurzem Motor-/Display-Impuls und gleicht abweichende Sollwerte im selben Raum mit 1 Tipp an.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-rose" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    </div>
+                    <h3>Urlaubsmodus &amp; Planer</h3>
+                    <p>Absenktemperatur (<code>0x40</code>) bis zum exakten Rückkehrdatum programmieren oder künftige Urlaube mit iOS-Erinnerung vormerken.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-blue" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    </div>
+                    <h3>Heizverlauf, CSV &amp; Monitor</h3>
+                    <p>Diagramme zu Solltemperatur &amp; Ventilöffnung (%), CSV-Export per Teilen-Menü sowie zentrale Batterie- &amp; Signalübersicht mit Warnung.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-green" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    </div>
+                    <h3>Wochenpläne &amp; Kindersicherung</h3>
+                    <p>7-Tage-Profile, eigene Vorlagen, 1-Klick-Klonen auf andere Räume, Sommerpause (<code>4,5 °C</code>) und Tastensperre (<code>0x80</code>).</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-amber" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    </div>
+                    <h3>Interaktiver Demo-Modus</h3>
+                    <p>Teste CalorControl komplett ohne Hardware mit 4 Beispielräumen – 100 % isoliert im Arbeitsspeicher, ideal vor dem Kauf.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparison Table DE -->
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>CalorControl vs. klassische Hersteller-App</h2>
+                    <p>Sachlicher Überblick, warum viele eQ-3-/Eqiva-Besitzer auf eine moderne iOS- und iPadOS-App wechseln.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Funktion</th>
+                            <th class="col-cc">CalorControl v1.9.0</th>
+                            <th>Klassische Hersteller-App (z. B. Calor BT)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Aktuelles iPhone, iPad &amp; Apple-Silicon-Mac</td>
+                            <td class="col-cc"><span class="yes">✓</span> Nativ für iOS 16–27, iPadOS &amp; Mac</td>
+                            <td><span class="no">–</span> Eingeschränkt / iPhone-Fokus</td>
+                        </tr>
+                        <tr>
+                            <td>100 % lokal ohne Cloud-Konto oder Bridge</td>
+                            <td class="col-cc"><span class="yes">✓</span> Direkt per Bluetooth LE</td>
+                            <td><span class="yes">✓</span> Direkt per Bluetooth LE</td>
+                        </tr>
+                        <tr>
+                            <td>Homescreen-Widgets &amp; Siri-Kurzbefehle</td>
+                            <td class="col-cc"><span class="yes">✓</span> Interaktiv (iOS 17+) &amp; eigene Szenen</td>
+                            <td><span class="no">✕</span> Nicht vorhanden</td>
+                        </tr>
+                        <tr>
+                            <td>24h-Tagesübersicht aller Räume</td>
+                            <td class="col-cc"><span class="yes">✓</span> Farbige Zeitleiste (Mo–So)</td>
+                            <td><span class="no">✕</span> Nur einzeln pro Raum</td>
+                        </tr>
+                        <tr>
+                            <td>Heizverlauf &amp; CSV-Export aufs Notebook</td>
+                            <td class="col-cc"><span class="yes">✓</span> Charts (24h / 7d / 30d) &amp; Teilen-Menü</td>
+                            <td><span class="no">✕</span> Nicht vorhanden</td>
+                        </tr>
+                        <tr>
+                            <td>iCloud-Backup &amp; Familienfreigabe</td>
+                            <td class="col-cc"><span class="yes">✓</span> Private iCloud &amp; bis zu 6 Personen</td>
+                            <td><span class="no">✕</span> Nicht vorhanden</td>
+                        </tr>
+                        <tr>
+                            <td>Ohne Thermostat testen (Demo-Modus)</td>
+                            <td class="col-cc"><span class="yes">✓</span> 4 Beispielräume sofort nutzbar</td>
+                            <td><span class="no">✕</span> Nur mit gekoppeltem Gerät</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ DE -->
+    <section class="section" id="faq-de">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Hilfe &amp; FAQ zu Eqiva / eQ-3 Bluetooth-Thermostaten</h2>
+                    <p>Häufige Probleme und erprobte Lösungen aus dem Heizungsalltag – direkt kompakt beantwortet.</p>
+                </div>
+            </div>
+
+            <div class="faq-list">
+                <details class="faq-item" open>
+                    <summary>Ist CalorControl eine gute Calor-BT-Alternative für iPhone und iPad?</summary>
+                    <div class="faq-body">
+                        <p>Ja. CalorControl wurde gezielt als stabile, moderne Alternative für <strong>Eqiva / eQ-3 CC-RT-BLE</strong> Bluetooth-Heizkörperthermostate auf iPhone (ab iOS 16), iPad (ab iPadOS 16) und Apple-Silicon-Macs entwickelt – ganz ohne Benutzerkonto, Cloud-Zwang oder Bridge.</p>
+                        <p>Das erste Thermostat kannst du dauerhaft kostenlos mit allen Funktionen steuern (inkl. 24h-Tagesübersicht, Widgets, Siri, Heizverlauf &amp; Wochenplänen). Ab 2 Thermostaten schaltet ein fairer Einmalkauf (3,99 €) unbegrenzt viele Geräte inklusive Apple-Familienfreigabe frei.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item" open>
+                    <summary>Thermostat wird als „Offline / Kein Signal“ angezeigt, obwohl das Display funktioniert</summary>
+                    <div class="faq-body">
+                        <p>Beim eQ-3 <code>CC-RT-BLE</code> arbeiten Heizregelung/Display und der Bluetooth-Chip getrennt. Zwei typische Ursachen:</p>
+                        <ul>
+                            <li><strong>Eingefrorenes Funkmodul:</strong> Eine Batterie kurz für <strong>5–10 Sekunden</strong> herausnehmen und wieder einsetzen. Pairing und gespeicherte Wochenpläne bleiben dabei erhalten.</li>
+                            <li><strong>Blockiert durch ein Zweitgerät:</strong> Das Thermostat akzeptiert immer nur <em>eine</em> aktive Bluetooth-Verbindung gleichzeitig. Prüfe, ob ein iPad, ein anderes Smartphone oder die alte Calor-BT-App im Hintergrund verbunden ist.</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <details class="faq-item" open>
+                    <summary>Fehlercodes bei Einrichtung &amp; Montage (F1, F2, F3, F5, InS / AdA)</summary>
+                    <div class="faq-body">
+                        <ul>
+                            <li><strong>InS / AdA:</strong> Nach einem Batteriewechsel einmal kurz auf das Stellrad drücken, um die Adaptierfahrt zu starten.</li>
+                            <li><strong>F1 (Ventil schwergängig):</strong> Ventilstift am Heizkörper mehrmals vorsichtig eindrücken und gangbar machen.</li>
+                            <li><strong>F2 (Stellbereich zu groß):</strong> Überwurfmutter am Ventil fester anziehen bzw. den passenden Adapterring prüfen.</li>
+                            <li><strong>F3 (Stellbereich zu klein):</strong> Ventilstift hängt oder Ventilhub ist zu kurz – Sitz des Thermostats prüfen.</li>
+                            <li><strong>F5 (Adaptier-/Lastfehler):</strong> Tritt oft bei klemmendem Stift oder spannungsschwachen Akkus auf. Batterien 5–10 Sekunden entnehmen, ggf. frische 1,5-V-Alkaline-Batterien einsetzen und die Adaptierfahrt wiederholen.</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Welche Batterien oder Akkus funktionieren am besten? (1,2-V vs. 1,5-V)</summary>
+                    <div class="faq-body">
+                        <p>Zwei <strong>1,5-V-Alkaline-Batterien (LR6/AA)</strong> liefern zusammen 3,0 V. Handelsübliche <strong>1,2-V-NiMH-Akkus</strong> kommen dagegen nur auf 2,4 V – unter Last (Stellmotor dreht + Bluetooth funkt) bricht die Spannung häufig ein, ohne dass das Thermostat rechtzeitig ein Batterie-Symbol anzeigt.</p>
+                        <p><strong>Empfehlung:</strong> Frische 1,5-V-Alkaline-Batterien (halten meist 1–2 Heizperioden) oder echte 1,5-V-Lithium-Ionen-AA-Akkus mit „1,1-V-Warnstufe“, damit rechtzeitig „Batterie schwach“ gemeldet wird.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Wie richte ich Homescreen-Widgets, Widget-Buttons &amp; Siri („Wohnzimmer auf 21 Grad“) ein?</summary>
+                    <div class="faq-body">
+                        <p><strong>Homescreen-Widgets:</strong> Lange auf eine freie Stelle am Homescreen tippen, auf „+“ bzw. „Bearbeiten → Widget hinzufügen“ gehen und „CalorControl“ wählen (klein für 1 Raum oder mittel für bis zu 4 Räume). Ab iOS 17 schalten <strong>– / +</strong> (±0,5 °C) und <strong>Boost</strong> direkt im Widget. Falls nach einem Update neue Buttons fehlen, das Widget einmal kurz entfernen und neu hinzufügen.</p>
+                        <p><strong>Siri ohne App-Namen:</strong> In der Apple <em>Kurzbefehle</em>-App auf „+“ tippen, die Aktion <em>CalorControl → Temperatur einstellen</em> wählen, Raum &amp; Zieltemperatur fest eintragen und den Kurzbefehl z. B. „Wohnzimmer auf 21 Grad“ nennen. Danach genügt „Hey Siri, Wohnzimmer auf 21 Grad“.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Warum wird keine gemessene Raumtemperatur (IST) angezeigt?</summary>
+                    <div class="faq-body">
+                        <p>Das Eqiva / eQ-3 <code>CC-RT-BLE</code> Thermostat übermittelt per Bluetooth technisch ausschließlich die eingestellte Solltemperatur, die Ventilöffnung (%) sowie Status-Flags – jedoch <strong>keine gemessene Raumtemperatur</strong>.</p>
+                        <p>Für künftige Multi-Brand-Thermostate wie <strong>Eurotronic Comet Blue</strong> (geplant für Version 2.0.0) ist die Anzeige und Verlaufsaufzeichnung der echten IST-Temperatur bereits eingeplant.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Was wird in iCloud gesichert &amp; wie exportiere ich eine CSV-Datei?</summary>
+                    <div class="faq-body">
+                        <p>Räume, Design-Einstellungen, Wochenpläne, eigene Vorlagen, Szenen, geplante Urlaube sowie dein Heiz- und Ventilverlauf werden lokal und optional in deinem privaten Apple-iCloud-Konto gesichert. Über „Sicherungen &amp; iCloud“ oder „Heizverlauf &amp; CSV“ exportierst du deine Verlaufsdaten als Excel-/Numbers-kompatible <code>.csv</code>-Datei via Teilen-Menü (AirDrop, Dateien, E-Mail) direkt auf dein Notebook.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Kann ich CalorControl auch ohne echtes Thermostat ausprobieren?</summary>
+                    <div class="faq-body">
+                        <p>Ja! Ab <strong>Version 1.9.0</strong> bietet CalorControl einen interaktiven <strong>Demo-Modus</strong> mit 4 Beispielräumen (inkl. Tagesübersicht, Raum-Abgleich, Stellrad, eigenen Szenen und Heizverlauf). Der Demo-Modus läuft zu 100 % isoliert im Arbeitsspeicher und verändert weder echte Geräte noch deine iCloud-Daten.</p>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- Devices & Beta Callout DE -->
+    <section class="section" id="devices-de">
+        <div class="container two-col">
+            <div class="card">
+                <h2>Unterstützte Geräte &amp; System</h2>
+                <ul>
+                    <li><strong>Thermostate:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Modell N &amp; baugleiche eQ-3 BLE-Serien inkl. 6-stelligem PIN-Pairing).</li>
+                    <li><strong>iPhone (ab iOS 16):</strong> Alle kompakten Modelle sowie aktuelle iPhones inkl. Dynamic Island &amp; iPhone-Duo-Layouts.</li>
+                    <li><strong>iPad (ab iPadOS 16):</strong> Angepasstes Mehrspalten-Layout für iPad mini, iPad, iPad Air und iPad Pro 11" / 13" (Split View &amp; Stage Manager).</li>
+                    <li><strong>Mac:</strong> Nativ ausführbar auf Macs mit Apple Silicon (M1 / M2 / M3 / M4).</li>
+                </ul>
+            </div>
+
+            <div class="beta-box">
+                <div>
+                    <span class="beta-tag">TestFlight Beta &bull; Version 2.0</span>
+                    <h3 style="margin-top: 10px;">Beta-Tester für weitere Thermostate gesucht</h3>
+                    <p style="margin-top: 8px;">
+                        Du nutzt <strong>Eurotronic Comet Blue</strong> oder ein baugleiches Bluetooth-Thermostat (z. B. <strong>SilverCrest / Lidl, Sygonix, Xavax oder Aldi</strong>)? Ich möchte CalorControl für weitere Marken inkl. echter IST-Temperatur öffnen – und suche Besitzer für den kostenlosen Apple-TestFlight-Beta-Test.
+                    </p>
+                </div>
+                <a class="btn-primary-orange" style="align-self: flex-start;" href="mailto:calorcontrol@posteo.de?subject=CalorControl%20Beta-Test%20weitere%20Thermostate">Per E-Mail als Tester melden &rarr;</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing DE -->
+    <section class="section" id="pricing-de">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Transparentes Lizenzmodell – kein Abo</h2>
+                    <p>Alle Funktionen ohne Einschränkung testen, später einmalig für den ganzen Haushalt freischalten.</p>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="price-card">
+                    <h3>Basis</h3>
+                    <div class="price-val">0 € <span>dauerhaft kostenlos</span></div>
+                    <ul class="price-list">
+                        <li>1 Thermostat komplett kostenlos steuern</li>
+                        <li>Alle Funktionen inkl. 24h-Tagesübersicht, Widgets &amp; Siri</li>
+                        <li>Wochenpläne, Heizverlauf, CSV-Export &amp; Demo-Modus</li>
+                        <li>Keine Registrierung, keine Werbung, kein Tracking</li>
+                    </ul>
+                </div>
+
+                <div class="price-card featured">
+                    <h3>CalorControl Pro</h3>
+                    <div class="price-val">3,99 € <span>Einmalkauf, kein Abo</span></div>
+                    <ul class="price-list">
+                        <li>Unbegrenzt viele Thermostate im ganzen Haus</li>
+                        <li>Inklusive Apple-Familienfreigabe (bis zu 6 Personen)</li>
+                        <li>1-Tipp-Szenen, Raum-Abgleich &amp; eigene Siri-Szenen</li>
+                        <li>Sichere Abwicklung über den Apple App Store (StoreKit)</li>
+                    </ul>
+                    <a class="btn-primary-orange" style="align-self: flex-start;" href="https://apps.apple.com/de/app/id6828769525" target="_blank" rel="noopener">Im App Store öffnen &rarr;</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Privacy DE -->
+    <section class="section" id="privacy-de">
+        <div class="container">
+            <div class="card">
+                <span class="badge-green">✓ 100 % Datenschutz – Keine Datenerhebung</span>
+                <h2>Datenschutzerklärung (Privacy Policy)</h2>
+                <p>Der Schutz Ihrer persönlichen Daten hat für uns höchste Priorität. Die App <strong>CalorControl – für Eqiva eQ-3 BLE</strong> wurde nach dem Prinzip der maximalen Datensparsamkeit entwickelt.</p>
+
+                <h3>1. Keine Erhebung personenbezogener Daten</h3>
+                <p>Die App erhebt, speichert, überträgt oder verkauft <strong>keinerlei personenbezogene Daten</strong>, Nutzungsstatistiken, Standortdaten oder Diagnosedaten an uns oder an Dritte. Es sind keine Analyse-, Werbe- oder Tracking-SDKs integriert.</p>
+
+                <h3>2. Lokale Bluetooth-Kommunikation (BLE)</h3>
+                <p>Die App nutzt Bluetooth Low Energy (BLE) ausschließlich zur direkten, lokalen Kommunikation zwischen Ihrem iPhone/iPad und Ihren Bluetooth-Heizkörperthermostaten (eQ-3 / Eqiva <code>CC-RT-BLE</code>). Sämtliche Steuerbefehle (Temperaturen, Modi, Urlaubsdaten, Kindersicherung, 7-Tage-Wochenprogramme) verbleiben ausschließlich lokal und bleiben offline verfügbar.</p>
+
+                <h3>3. Lokale Speicherung, iCloud-Sicherung &amp; Direktübertragung</h3>
+                <ul>
+                    <li><strong>Lokale Speicherung:</strong> Raumbezeichnungen, Thermostat-Zuordnungen, letzte Zustände, Wochenpläne, Vorlagen, eigene Szenen, geplante Urlaube und Heizverlaufsdaten werden lokal auf Ihrem Endgerät sowie im geschützten iOS-Schlüsselbund (Keychain) gespeichert.</li>
+                    <li><strong>iCloud-Sicherung (optional):</strong> Wenn Sie die Sicherungsfunktion nutzen, werden Ihre Backup-Dateien sowie Design-Einstellungen ausschließlich in Ihrem persönlichen Apple-iCloud-Konto abgelegt. Wir als Entwickler haben zu keinem Zeitpunkt Zugriff auf Ihre iCloud-Daten.</li>
+                    <li><strong>Lokales Netzwerk (Peer-to-Peer Sync):</strong> Die optionale Direktübertragung zwischen Ihrem iPhone und iPad nutzt Apples <em>MultipeerConnectivity</em> im lokalen WLAN/Bluetooth. Dabei verlassen keine Daten Ihr Heimnetzwerk.</li>
+                </ul>
+
+                <h3>4. Ihre Rechte &amp; Datenlöschung</h3>
+                <p>Da sämtliche Konfigurations- und Verlaufsdaten ausschließlich auf Ihrem Gerät bzw. in Ihrer eigenen iCloud gespeichert werden, haben Sie jederzeit die volle Kontrolle. Sie können einzelne Geräte, Szenen oder Sicherungen direkt in der App löschen oder alle Daten durch Deinstallation der App entfernen.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Support DE -->
+    <section class="section" id="support-de">
+        <div class="container">
+            <div class="card">
+                <h2>Support &amp; Kontakt (Impressum)</h2>
+                <p>Bei Fragen zur App, Funktionswünschen oder Problemen bei der Kopplung Ihrer Thermostate erreichen Sie den Support jederzeit per E-Mail (oder direkt aus der App über <em>„Support kontaktieren“</em> inklusive optionalem Diagnoselog):</p>
+                <p>
+                    <strong>Verantwortlich:</strong> Dirk Hartstein<br>
+                    <strong>Support-E-Mail:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div class="footer-links">
+                <a href="https://apps.apple.com/de/app/id6828769525" target="_blank" rel="noopener">App Store</a>
+                <a href="#features">Funktionen</a>
+                <a href="#faq">Hilfe &amp; FAQ</a>
+                <a href="#privacy">Datenschutz</a>
+                <a href="#support">Support</a>
+            </div>
+            <div>
+                Stand: Dezember 2026 &bull; Hinweis: <strong>CalorControl</strong> ist eine unabhängige Drittanbieter-App und steht in keiner wirtschaftlichen oder organisatorischen Verbindung zur eQ-3 AG oder der Marke Eqiva. Alle genannten Markennamen dienen ausschließlich der Beschreibung der Gerätekompatibilität.
+            </div>
+        </div>
+    </footer>
 </main>
 
-<div id="support" style="position: relative; top: -20px;"></div>
+<!-- ==================== ENGLISH CONTENT ==================== -->
+<main data-lang="en">
+    <!-- Hero EN -->
+    <section class="hero">
+        <div class="container hero-grid">
+            <div>
+                <div class="eyebrow">
+                    <span class="eyebrow-dot" aria-hidden="true"></span>
+                    New in v1.9.0 &bull; iPhone, iPad &amp; Mac (Apple Silicon)
+                </div>
+                <h1>CalorControl – The modern app for <span class="accent">Eqiva &amp; eQ-3</span> Bluetooth thermostats</h1>
+                <p class="hero-sub">
+                    The fast, 100% local alternative to <strong>Calor BT</strong>: 24h Day Timeline, Custom Siri Scenes, Interactive Widgets, Heating Charts &amp; CSV Export, Identify Device, and an Interactive Demo Mode – no cloud account, no bridge, no subscription.
+                </p>
+                <div class="cta-row">
+                    <a class="btn-store" href="https://apps.apple.com/app/id6828769525" target="_blank" rel="noopener">
+                        <svg width="22" height="26" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true">
+                            <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/>
+                        </svg>
+                        <span class="btn-store-text">
+                            <small>Download on the</small>
+                            <strong>App Store</strong>
+                        </span>
+                    </a>
+                    <a class="btn-secondary" href="#faq">Troubleshooting &amp; FAQ</a>
+                </div>
+                <div class="trust-row">
+                    <span class="trust-item"><span class="trust-check">✓</span> 1 thermostat free</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> One-time Pro (no subscription)</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> Family Sharing (up to 6)</span>
+                    <span class="trust-item"><span class="trust-check">✓</span> 100% local &amp; zero tracking</span>
+                </div>
+            </div>
+
+            <div class="hero-visual">
+                <div class="hero-phone hero-phone-back">
+                    <img src="images/shot-02-en.webp" alt="CalorControl 24h Day Timeline across rooms" width="520" height="1131" decoding="async">
+                </div>
+                <div class="hero-phone hero-phone-main">
+                    <img src="images/shot-01-en.webp" alt="CalorControl dashboard with smart home cards and scenes" width="520" height="1131" loading="eager" decoding="async">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Screenshot Gallery EN -->
+    <section class="section" id="gallery-en">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Inside CalorControl v1.9.0</h2>
+                    <p>Designed for iPhone and iPad – tap any screenshot to enlarge.</p>
+                </div>
+                <div class="gallery-controls">
+                    <button class="gallery-btn" type="button" aria-label="Scroll left" onclick="scrollGallery('gallery-strip-en', -1)">‹</button>
+                    <button class="gallery-btn" type="button" aria-label="Scroll right" onclick="scrollGallery('gallery-strip-en', 1)">›</button>
+                </div>
+            </div>
+
+            <div class="gallery-strip" id="gallery-strip-en">
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-01-en.webp', 'Dashboard, Custom Scenes & Room Sync')">
+                    <img src="images/shot-01-en.webp" alt="Dashboard, Custom Scenes and Room Sync" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Dashboard &amp; Scenes</strong>
+                    <span>Smart home tiles, custom scenes &amp; room sync</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-02-en.webp', '24h Day Timeline Across Rooms')">
+                    <img src="images/shot-02-en.webp" alt="24h Day Timeline across rooms" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>24h Day Timeline</strong>
+                    <span>All rooms stacked with live time indicator</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-03-en.webp', 'Interactive Widgets & Siri Shortcuts')">
+                    <img src="images/shot-03-en.webp" alt="Interactive Home Screen widgets and Siri Shortcuts" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Widgets &amp; Siri</strong>
+                    <span>Temperature &amp; Boost straight from your Home Screen</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-04-en.webp', 'Heating Charts, CSV Export & Battery Monitor')">
+                    <img src="images/shot-04-en.webp" alt="Heating Charts, CSV export and Battery Monitor" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Charts &amp; CSV</strong>
+                    <span>Swift Charts, battery health &amp; signal strength</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-05-en.webp', 'Precision Dial, Identify & Holiday Mode')">
+                    <img src="images/shot-05-en.webp" alt="Circular dial, Identify Device and Holiday Mode" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>Dial &amp; Holiday Mode</strong>
+                    <span>Taptic feedback, Identify &amp; return date</span>
+                </button>
+                <button class="shot-card" type="button" onclick="openLightbox('images/shot-06-en.webp', '7-Day Schedules & Custom Templates')">
+                    <img src="images/shot-06-en.webp" alt="7-day heating schedule and custom templates" width="520" height="1131" loading="lazy" decoding="async">
+                    <strong>7-Day Schedules</strong>
+                    <span>Save templates &amp; clone across rooms</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Grid EN -->
+    <section class="section" id="features-en">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Built for everyday heating comfort</h2>
+                    <p>Clarity, reliability, and strict privacy over direct Bluetooth Low Energy.</p>
+                </div>
+            </div>
+
+            <div class="features-grid">
+                <article class="feature-card">
+                    <div class="feature-icon ic-orange" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                    </div>
+                    <h3>24h Day Timeline</h3>
+                    <p>Color-coded 24-hour overview across every room (Mon–Sun) with a live time line showing when each room heats.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-purple" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    </div>
+                    <h3>Custom Scenes &amp; Siri</h3>
+                    <p>Build scenes like “Movie Night” or “Guests” with per-room rules – run them from the scenes bar or via Siri.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-indigo" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    </div>
+                    <h3>Interactive Widgets</h3>
+                    <p>Home &amp; Lock Screen widgets showing mode, valve %, and battery alerts. Adjust – / + &amp; Boost directly on iOS 17+.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-teal" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </div>
+                    <h3>Identify &amp; Room Sync</h3>
+                    <p>Locate identical radiator valves via a brief motor/display pulse and match differing target temperatures in one tap.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-rose" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    </div>
+                    <h3>Holiday Mode &amp; Planner</h3>
+                    <p>Set away temperatures (<code>0x40</code>) until your return date or schedule upcoming trips with a departure reminder.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-blue" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    </div>
+                    <h3>Charts, CSV &amp; Monitor</h3>
+                    <p>Target temp &amp; valve charts (24h / 7d / 30d), CSV export via Share Sheet, plus battery &amp; RSSI signal monitoring.</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-green" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    </div>
+                    <h3>Schedules &amp; Child Lock</h3>
+                    <p>7-day profiles, custom templates, 1-click schedule cloning, Summer Off (<code>4.5 °C</code>), and hardware child lock (<code>0x80</code>).</p>
+                </article>
+                <article class="feature-card">
+                    <div class="feature-icon ic-amber" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    </div>
+                    <h3>Interactive Demo Mode</h3>
+                    <p>Try CalorControl without hardware using 4 sample rooms – 100% isolated in memory without touching real data.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparison Table EN -->
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>CalorControl vs. legacy vendor app</h2>
+                    <p>Why Eqiva &amp; eQ-3 owners switch to a modern native iOS &amp; iPadOS experience.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th class="col-cc">CalorControl v1.9.0</th>
+                            <th>Legacy vendor app (e.g., Calor BT)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Modern iPhone, iPad &amp; Apple Silicon Mac</td>
+                            <td class="col-cc"><span class="yes">✓</span> Native iOS 16–27, iPadOS &amp; Mac</td>
+                            <td><span class="no">–</span> Limited / iPhone-focused</td>
+                        </tr>
+                        <tr>
+                            <td>100% local without cloud account or bridge</td>
+                            <td class="col-cc"><span class="yes">✓</span> Direct Bluetooth LE</td>
+                            <td><span class="yes">✓</span> Direct Bluetooth LE</td>
+                        </tr>
+                        <tr>
+                            <td>Home Screen widgets &amp; Siri Shortcuts</td>
+                            <td class="col-cc"><span class="yes">✓</span> Interactive (iOS 17+) &amp; custom scenes</td>
+                            <td><span class="no">✕</span> Not available</td>
+                        </tr>
+                        <tr>
+                            <td>24h Day Timeline across all rooms</td>
+                            <td class="col-cc"><span class="yes">✓</span> Color-coded timeline (Mon–Sun)</td>
+                            <td><span class="no">✕</span> Per room only</td>
+                        </tr>
+                        <tr>
+                            <td>Heating history &amp; CSV export</td>
+                            <td class="col-cc"><span class="yes">✓</span> Charts (24h / 7d / 30d) &amp; Share Sheet</td>
+                            <td><span class="no">✕</span> Not available</td>
+                        </tr>
+                        <tr>
+                            <td>iCloud backup &amp; Family Sharing</td>
+                            <td class="col-cc"><span class="yes">✓</span> Private iCloud &amp; up to 6 members</td>
+                            <td><span class="no">✕</span> Not available</td>
+                        </tr>
+                        <tr>
+                            <td>Try without hardware (Demo Mode)</td>
+                            <td class="col-cc"><span class="yes">✓</span> 4 sample rooms ready immediately</td>
+                            <td><span class="no">✕</span> Requires paired thermostat</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ EN -->
+    <section class="section" id="faq-en">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Troubleshooting &amp; FAQ (Eqiva / eQ-3 BLE)</h2>
+                    <p>Practical answers to common pairing, battery, error code, and widget questions.</p>
+                </div>
+            </div>
+
+            <div class="faq-list">
+                <details class="faq-item" open>
+                    <summary>Is CalorControl a good Calor BT alternative for iPhone and iPad?</summary>
+                    <div class="faq-body">
+                        <p>Yes. CalorControl was built specifically as a fast, modern, 100% local alternative for <strong>Eqiva / eQ-3 CC-RT-BLE</strong> radiator thermostats on iPhone (iOS 16+), iPad (iPadOS 16+), and Apple Silicon Macs – with no account, no cloud, and no subscription.</p>
+                        <p>Your first thermostat is free forever with every feature included. Households with 2+ thermostats can unlock unlimited devices via a one-time In-App Purchase including Apple Family Sharing.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item" open>
+                    <summary>Thermostat shows “Offline / No Signal” even though the display works</summary>
+                    <div class="faq-body">
+                        <p>On the eQ-3 <code>CC-RT-BLE</code>, heating control/display and the Bluetooth chip run separately. Two frequent causes:</p>
+                        <ul>
+                            <li><strong>Frozen radio chip:</strong> Remove one battery for <strong>5–10 seconds</strong> and reinsert it. Pairing and weekly schedules remain intact.</li>
+                            <li><strong>Blocked by another device:</strong> The thermostat only accepts <em>one</em> active BLE connection at a time. Check if an iPad, another phone, or the legacy Calor BT app is connected in the background.</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <details class="faq-item" open>
+                    <summary>Error codes during setup &amp; mounting (F1, F2, F3, F5, InS / AdA)</summary>
+                    <div class="faq-body">
+                        <ul>
+                            <li><strong>InS / AdA:</strong> After inserting batteries, press the dial once briefly to start the adaptation run.</li>
+                            <li><strong>F1 (stiff valve):</strong> Gently press the radiator valve pin in and out several times to free it.</li>
+                            <li><strong>F2 (range too large):</strong> Tighten the union nut or check the adapter ring.</li>
+                            <li><strong>F3 (range too small):</strong> Valve pin is stuck or travel is too short – verify mounting.</li>
+                            <li><strong>F5 (adaptation/load error):</strong> Often caused by a sticky pin or weak rechargeables. Remove batteries for 5–10 seconds, use fresh 1.5V alkaline cells if needed, and retry adaptation.</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Which batteries work best? (1.2V NiMH vs. 1.5V alkaline)</summary>
+                    <div class="faq-body">
+                        <p>Two <strong>1.5V alkaline batteries (LR6/AA)</strong> provide 3.0V. Standard <strong>1.2V NiMH rechargeables</strong> provide only 2.4V – under load (motor + Bluetooth), voltage often dips before any low-battery icon appears.</p>
+                        <p><strong>Recommendation:</strong> Fresh 1.5V alkaline batteries (typically 1–2 heating seasons) or regulated 1.5V Li-Ion AA rechargeables with a “1.1V low-battery step”.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>How do Home Screen widgets, buttons &amp; Siri one-phrase commands work?</summary>
+                    <div class="faq-body">
+                        <p><strong>Widgets:</strong> Long-press an empty Home Screen area, tap “+” / Add Widget, and pick “CalorControl” (small for 1 room, medium for up to 4 rooms). On iOS 17+, tap <strong>– / +</strong> (±0.5 °C) and <strong>Boost</strong> directly on the widget. If buttons don’t show right after updating, remove and re-add the widget once.</p>
+                        <p><strong>Siri without the app name:</strong> In Apple <em>Shortcuts</em>, add <em>CalorControl → Set Temperature</em>, pick a fixed room and target temperature, and name the shortcut e.g. “Living room 21 degrees”.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Why is no measured room temperature (actual temp) shown?</summary>
+                    <div class="faq-body">
+                        <p>The Eqiva / eQ-3 <code>CC-RT-BLE</code> hardware only reports target temperature, valve opening (%), and status flags over Bluetooth – it does <strong>not</strong> expose measured room temperature.</p>
+                        <p>Actual room temperature display and logging are planned for future multi-brand thermostats such as <strong>Eurotronic Comet Blue</strong> (version 2.0.0).</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>What is backed up to iCloud &amp; how do I export a CSV file?</summary>
+                    <div class="faq-body">
+                        <p>Rooms, preferences, weekly schedules, custom templates, scenes, planned holidays, and heating history are stored locally and optionally in your private Apple iCloud account. Export Excel/Numbers-compatible <code>.csv</code> files via the iOS Share Sheet (AirDrop, Files, Mail) from “Backups &amp; iCloud” or “Heating History &amp; CSV”.</p>
+                    </div>
+                </details>
+
+                <details class="faq-item">
+                    <summary>Can I test CalorControl without owning a thermostat?</summary>
+                    <div class="faq-body">
+                        <p>Yes! Starting with <strong>v1.9.0</strong>, CalorControl includes an interactive <strong>Demo Mode</strong> with 4 sample rooms (timeline, mismatch sync, dial, custom scenes, and charts). It runs 100% isolated in memory without altering real devices or iCloud data.</p>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- Devices & Beta Callout EN -->
+    <section class="section" id="devices-en">
+        <div class="container two-col">
+            <div class="card">
+                <h2>Supported Devices &amp; Requirements</h2>
+                <ul>
+                    <li><strong>Thermostats:</strong> eQ-3 / Eqiva Bluetooth Smart (<code>CC-RT-BLE-EQ</code>, Model N &amp; compatible eQ-3 BLE series incl. 6-digit PIN pairing).</li>
+                    <li><strong>iPhone (iOS 16+):</strong> All compact and modern iPhones incl. Dynamic Island &amp; iPhone Duo layouts.</li>
+                    <li><strong>iPad (iPadOS 16+):</strong> Responsive multi-column layout for iPad mini, iPad, iPad Air, and iPad Pro 11" / 13" (Split View &amp; Stage Manager).</li>
+                    <li><strong>Mac:</strong> Runs natively on Apple Silicon Macs (M1 / M2 / M3 / M4).</li>
+                </ul>
+            </div>
+
+            <div class="beta-box">
+                <div>
+                    <span class="beta-tag">TestFlight Beta &bull; Version 2.0</span>
+                    <h3 style="margin-top: 10px;">Beta testers wanted for more thermostats</h3>
+                    <p style="margin-top: 8px;">
+                        Using <strong>Eurotronic Comet Blue</strong> or a compatible BLE thermostat (e.g., <strong>SilverCrest / Lidl, Sygonix, Xavax, or Aldi</strong>)? I’d love to expand CalorControl with actual room temperature support and am looking for owners to test early builds for free via Apple TestFlight.
+                    </p>
+                </div>
+                <a class="btn-primary-orange" style="align-self: flex-start;" href="mailto:calorcontrol@posteo.de?subject=CalorControl%20Beta%20Test%20Other%20Thermostats">Join the beta via email &rarr;</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing EN -->
+    <section class="section" id="pricing-en">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Simple pricing – no subscription</h2>
+                    <p>Try every feature on your first thermostat, unlock your whole home once.</p>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="price-card">
+                    <h3>Free</h3>
+                    <div class="price-val">Free <span>forever</span></div>
+                    <ul class="price-list">
+                        <li>Control 1 thermostat completely free</li>
+                        <li>All features incl. 24h Timeline, widgets &amp; Siri</li>
+                        <li>Schedules, history charts, CSV export &amp; Demo Mode</li>
+                        <li>No account, no ads, zero tracking</li>
+                    </ul>
+                </div>
+
+                <div class="price-card featured">
+                    <h3>CalorControl Pro</h3>
+                    <div class="price-val">One-time <span>no subscription</span></div>
+                    <ul class="price-list">
+                        <li>Unlimited thermostats throughout your home</li>
+                        <li>Includes Apple Family Sharing (up to 6 people)</li>
+                        <li>One-tap scenes, room sync &amp; custom Siri scenes</li>
+                        <li>Secure checkout via the Apple App Store (StoreKit)</li>
+                    </ul>
+                    <a class="btn-primary-orange" style="align-self: flex-start;" href="https://apps.apple.com/app/id6828769525" target="_blank" rel="noopener">Open in App Store &rarr;</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Privacy EN -->
+    <section class="section" id="privacy-en">
+        <div class="container">
+            <div class="card">
+                <span class="badge-green">✓ 100% Privacy – Zero Data Collection</span>
+                <h2>Privacy Policy</h2>
+                <p>Protecting your privacy is our highest priority. <strong>CalorControl – Eqiva eQ-3 Heating</strong> was built on the principle of strict data minimization.</p>
+
+                <h3>1. No Personal Data Collection</h3>
+                <p>The app does <strong>not collect, store, transmit, or sell any personal data</strong>, usage analytics, location data, or diagnostics to us or third parties. There are no analytics, advertising, or tracking SDKs integrated.</p>
+
+                <h3>2. Local Bluetooth Communication (BLE)</h3>
+                <p>The app uses Bluetooth Low Energy (BLE) exclusively for direct, local communication between your iPhone/iPad and your Bluetooth radiator thermostats (eQ-3 / Eqiva <code>CC-RT-BLE</code>). All heating commands (temperatures, modes, holiday schedules, child lock, 7-day weekly programs) remain completely local and offline-capable.</p>
+
+                <h3>3. Local Storage, iCloud Backup &amp; Direct Transfer</h3>
+                <ul>
+                    <li><strong>Local Storage:</strong> Room names, thermostat pairings, last states, schedules, templates, custom scenes, planned holidays, and heating history are stored locally on your device and inside the encrypted iOS Keychain.</li>
+                    <li><strong>iCloud Backup (Optional):</strong> When using backup &amp; sync, your backup files and appearance settings are stored exclusively in your private Apple iCloud account. As developers, we never have access to your iCloud data.</li>
+                    <li><strong>Local Network (Peer-to-Peer Sync):</strong> Optional direct transfer between your iPhone and iPad uses Apple <em>MultipeerConnectivity</em> over local Wi-Fi/Bluetooth. No data leaves your home network.</li>
+                </ul>
+
+                <h3>4. Your Rights &amp; Data Deletion</h3>
+                <p>Since all configuration and history data is stored solely on your own devices and your personal iCloud, you remain in full control. You can delete individual devices, scenes, or backups inside the app or remove all data by uninstalling the app.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Support EN -->
+    <section class="section" id="support-en">
+        <div class="container">
+            <div class="card">
+                <h2>Support &amp; Contact</h2>
+                <p>For questions, feature requests, or help pairing your thermostats, reach out via email at any time (or directly from within the app via <em>“Contact Support”</em> including optional diagnostic logs):</p>
+                <p>
+                    <strong>Developer:</strong> Dirk Hartstein<br>
+                    <strong>Support Email:</strong> <a href="mailto:calorcontrol@posteo.de">calorcontrol@posteo.de</a>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div class="footer-links">
+                <a href="https://apps.apple.com/app/id6828769525" target="_blank" rel="noopener">App Store</a>
+                <a href="#features">Features</a>
+                <a href="#faq">FAQ</a>
+                <a href="#privacy">Privacy Policy</a>
+                <a href="#support">Support</a>
+            </div>
+            <div>
+                Updated: December 2026 &bull; Note: <strong>CalorControl</strong> is an independent third-party app and is not affiliated with eQ-3 AG or the Eqiva brand. All trademarks are used solely to describe hardware compatibility.
+            </div>
+        </div>
+    </footer>
+</main>
+
+<!-- Screenshot Lightbox -->
+<dialog class="lightbox" id="lightbox" onclick="if (event.target === this) closeLightbox();">
+    <div class="lightbox-inner">
+        <button class="lightbox-close" type="button" aria-label="Close" onclick="closeLightbox()">×</button>
+        <img id="lightbox-img" src="" alt="">
+        <p class="lightbox-caption" id="lightbox-caption"></p>
+    </div>
+</dialog>
 
 <script>
+    var sectionIds = ['features', 'gallery', 'faq', 'devices', 'pricing', 'privacy', 'support'];
+
+    function activeLang() {
+        return document.documentElement.getAttribute('data-active-lang') === 'en' ? 'en' : 'de';
+    }
+
     function setLang(lang) {
         if (lang !== 'de' && lang !== 'en') lang = 'de';
         document.documentElement.setAttribute('data-active-lang', lang);
@@ -289,12 +1897,64 @@
         document.getElementById('btn-de').classList.toggle('active', lang === 'de');
         document.getElementById('btn-en').classList.toggle('active', lang === 'en');
         document.title = lang === 'en'
-            ? 'CalorControl – Eqiva eQ-3 Heating | Privacy & Support'
-            : 'CalorControl – für Eqiva eQ-3 BLE | Datenschutz & Support';
+            ? 'CalorControl – Eqiva & eQ-3 Bluetooth Thermostat App for iPhone & iPad'
+            : 'CalorControl – Eqiva & eQ-3 Bluetooth Thermostat App für iPhone & iPad (Calor BT Alternative)';
         try { localStorage.setItem('cc_lang', lang); } catch (e) {}
     }
 
-    (function initLang() {
+    function jumpToLogicalAnchor(hash, behavior) {
+        if (!hash || hash === '#') return false;
+        var clean = hash.replace(/^#/, '');
+        var base = clean.replace(/-(de|en)$/, '');
+        if (sectionIds.indexOf(base) !== -1) {
+            var target = document.getElementById(base + '-' + activeLang());
+            if (target) {
+                target.scrollIntoView({ behavior: behavior || 'smooth', block: 'start' });
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function scrollGallery(stripId, direction) {
+        var strip = document.getElementById(stripId);
+        if (!strip) return;
+        strip.scrollBy({ left: direction * 270, behavior: 'smooth' });
+    }
+
+    function openLightbox(src, caption) {
+        var dlg = document.getElementById('lightbox');
+        var img = document.getElementById('lightbox-img');
+        var cap = document.getElementById('lightbox-caption');
+        img.src = src;
+        img.alt = caption;
+        cap.textContent = caption;
+        if (typeof dlg.showModal === 'function') {
+            dlg.showModal();
+        }
+    }
+
+    function closeLightbox() {
+        var dlg = document.getElementById('lightbox');
+        if (dlg && dlg.open) dlg.close();
+    }
+
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('a[href^="#"]');
+        if (!link) return;
+        var href = link.getAttribute('href');
+        if (href === '#top') return;
+        if (jumpToLogicalAnchor(href, 'smooth')) {
+            e.preventDefault();
+            history.replaceState(null, '', href);
+        }
+    });
+
+    window.addEventListener('hashchange', function () {
+        jumpToLogicalAnchor(window.location.hash, 'smooth');
+    });
+
+    (function init() {
         var params = new URLSearchParams(window.location.search);
         var urlLang = params.get('lang');
         var saved = null;
@@ -303,10 +1963,10 @@
         var initial = urlLang || saved || navLang;
         setLang(initial);
 
-        if (window.location.hash === '#support') {
-            var targetId = initial === 'en' ? 'support-en' : 'support-de';
-            var el = document.getElementById(targetId);
-            if (el) el.scrollIntoView();
+        if (window.location.hash) {
+            setTimeout(function () {
+                jumpToLogicalAnchor(window.location.hash, 'auto');
+            }, 60);
         }
     })();
 </script>

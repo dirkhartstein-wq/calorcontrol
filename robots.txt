@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dirkhartstein-wq.github.io/calorcontrol/sitemap.xml
