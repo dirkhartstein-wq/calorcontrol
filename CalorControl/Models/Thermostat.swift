@@ -328,6 +328,118 @@ public struct HeatingHistoryEntry: Identifiable, Codable, Equatable {
     }
 }
 
+/// Aktionsart für eine Raumregel innerhalb einer eigenen Heizszene
+public enum CustomSceneActionType: String, Codable, CaseIterable, Identifiable {
+    case setTemperature
+    case eco
+    case auto
+    case comfort
+    case boost
+    case off
+    
+    public var id: String { rawValue }
+    
+    public var title: String {
+        switch self {
+        case .setTemperature: return "Feste Temperatur"
+        case .eco: return "Eco"
+        case .auto: return "Auto"
+        case .comfort: return "Komfort"
+        case .boost: return "Boost (80%)"
+        case .off: return "Aus (4,5 °C)"
+        }
+    }
+    
+    public var iconName: String {
+        switch self {
+        case .setTemperature: return "thermometer.medium"
+        case .eco: return "leaf.fill"
+        case .auto: return "calendar"
+        case .comfort: return "sun.max.fill"
+        case .boost: return "flame.fill"
+        case .off: return "snowflake"
+        }
+    }
+}
+
+/// Einzelne Raumregel innerhalb einer eigenen Heizszene
+public struct CustomSceneRoomRule: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var deviceId: UUID
+    public var actionType: CustomSceneActionType
+    public var temperature: Double
+    
+    public init(
+        id: UUID = UUID(),
+        deviceId: UUID,
+        actionType: CustomSceneActionType = .setTemperature,
+        temperature: Double = 20.0
+    ) {
+        self.id = id
+        self.deviceId = deviceId
+        self.actionType = actionType
+        self.temperature = temperature
+    }
+}
+
+/// Selbst definierte Sammel-Szene für ausgewählte Räume
+public struct CustomHeatingScene: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var name: String
+    public var iconName: String
+    public var colorName: String
+    public var rules: [CustomSceneRoomRule]
+    public var createdAt: Date
+    
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        iconName: String = "sparkles",
+        colorName: String = "orange",
+        rules: [CustomSceneRoomRule],
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.iconName = iconName
+        self.colorName = colorName
+        self.rules = rules
+        self.createdAt = createdAt
+    }
+}
+
+/// Vorgemerkter Urlaub mit optionaler lokaler Start-Erinnerung
+public struct PlannedHoliday: Identifiable, Codable, Equatable {
+    public var id: UUID
+    public var title: String
+    public var startDate: Date
+    public var endDate: Date
+    public var temperature: Double
+    public var deviceIds: [UUID]
+    public var reminderScheduled: Bool
+    public var createdAt: Date
+    
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        startDate: Date,
+        endDate: Date,
+        temperature: Double = 16.0,
+        deviceIds: [UUID] = [],
+        reminderScheduled: Bool = true,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.startDate = startDate
+        self.endDate = endDate
+        self.temperature = temperature
+        self.deviceIds = deviceIds
+        self.reminderScheduled = reminderScheduled
+        self.createdAt = createdAt
+    }
+}
+
 /// Kompakter Snapshot für Homescreen- & Sperrbildschirm-Widgets über die gemeinsame App Group
 public struct WidgetThermostatSnapshot: Identifiable, Codable, Equatable {
     public let id: UUID

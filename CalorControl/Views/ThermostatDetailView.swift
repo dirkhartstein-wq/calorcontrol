@@ -170,6 +170,16 @@ public struct ThermostatDetailView: View {
                     }
                     
                     Button(action: {
+                        if let t = manager.thermostat,
+                           let dev = manager.discoveredDevices.first(where: { $0.id == t.id }) {
+                            manager.identifyDevice(dev)
+                        }
+                    }) {
+                        Label("Thermostat finden", systemImage: "wave.3.right")
+                    }
+                    .disabled(manager.identifyingDeviceId != nil || manager.isRunningScene)
+                    
+                    Button(action: {
                         showHistorySheet = true
                     }) {
                         Label("Heizverlauf & CSV", systemImage: "chart.xyaxis.line")
@@ -735,6 +745,34 @@ public struct ThermostatDetailView: View {
                         Label("Auf ganzen Raum „\(roomName)“ anwenden (\(sameRoomDevices.count))", systemImage: "house.fill")
                             .font(.caption.bold())
                             .foregroundColor(.secondary)
+                        let roomTemps = sameRoomDevices.compactMap { $0.lastTemperature ?? manager.loadSavedState(for: $0.id)?.targetTemperature }
+                        if let minT = roomTemps.min(), let maxT = roomTemps.max(), (maxT - minT) >= 0.5 {
+                            HStack(spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.caption2)
+                                    .foregroundColor(.orange)
+                                Text(String(format: NSLocalizedString("Abweichung im Raum (%.1f° – %.1f°)", comment: "Room mismatch in detail"), minT, maxT))
+                                    .font(.caption2.bold())
+                                    .foregroundColor(.orange)
+                                Spacer()
+                                Button("Angleichen") {
+                                    let target = currentTemp
+                                    manager.applyRoomAction(roomName: roomName, label: String(format: "%.1f°C", target), devices: sameRoomDevices) {
+                                        $0.setTemperature(target)
+                                    }
+                                }
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.orange.opacity(0.18))
+                                .foregroundColor(.orange)
+                                .cornerRadius(6)
+                                .disabled(manager.isRunningScene)
+                            }
+                            .padding(8)
+                            .background(Color.orange.opacity(0.10))
+                            .cornerRadius(8)
+                        }
                         HStack(spacing: 8) {
                             Button(action: {
                                 let target = currentTemp
@@ -1944,6 +1982,8 @@ struct HolidayModeSheet: View {
     @Environment(\.presentationMode) var presentationMode
     
     @State private var temperature: Double = 16.0
+    @State private var planForLater: Bool = false
+    @State private var startDate: Date = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date().addingTimeInterval(259200)
     @State private var endDate: Date = Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date().addingTimeInterval(172800)
     
     var body: some View {
@@ -1979,22 +2019,66 @@ struct HolidayModeSheet: View {
                     )
                 }
                 
-                Section {
-                    Button(action: {
-                        manager.setHolidayMode(temperature: temperature, until: endDate)
-                        presentationMode.wrappedValue.dismiss()
-                    }) {
-                        HStack {
-                            Spacer()
-                            Image(systemName: "airplane")
-                            Text("Urlaubsmodus aktivieren")
-                                .fontWeight(.bold)
-                            Spacer()
+                Section(header: Text("Später vormerken (Erinnerung)")) {
+                    Toggle("Für später vormerken (mit Erinnerung)", isOn: $planForLater)
+                    if planForLater {
+                        DatePicker(
+                            "Start",
+                            selection: $startDate,
+                            in: Date()...(Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date().addingTimeInterval(31536000)),
+                            displayedComponents: [.date, .hourAndMinute]
+                        )
+                        .onChange(of: startDate) { newStart in
+                            if endDate <= newStart {
+                                endDate = newStart.addingTimeInterval(86400)
+                            }
                         }
-                        .foregroundColor(.white)
                     }
-                    .listRowBackground(Color.purple)
-                    .disabled(!manager.isConnected)
+                }
+                
+                Section {
+                    if planForLater {
+                        Button(action: {
+                            let targetIds = manager.thermostat.map { [$0.id] } ?? []
+                            let title = manager.thermostat?.displayName ?? "Urlaub"
+                            let planned = PlannedHoliday(
+                                title: title,
+                                startDate: startDate,
+                                endDate: endDate,
+                                temperature: temperature,
+                                deviceIds: targetIds,
+                                reminderScheduled: true
+                            )
+                            HeatingHistoryStore.shared.savePlannedHoliday(planned)
+                            presentationMode.wrappedValue.dismiss()
+                        }) {
+                            HStack {
+                                Spacer()
+                                Image(systemName: "bell.badge.fill")
+                                Text("Urlaub mit Erinnerung vormerken")
+                                    .fontWeight(.bold)
+                                Spacer()
+                            }
+                            .foregroundColor(.white)
+                        }
+                        .listRowBackground(Color.orange)
+                    } else {
+                        Button(action: {
+                            manager.setHolidayMode(temperature: temperature, until: endDate)
+                            presentationMode.wrappedValue.dismiss()
+                        }) {
+                            HStack {
+                                Spacer()
+                                Image(systemName: "airplane")
+                                Text("Urlaubsmodus aktivieren")
+                                    .fontWeight(.bold)
+                                Spacer()
+                            }
+                            .foregroundColor(.white)
+                        }
+                        .listRowBackground(Color.purple)
+                        .disabled(!manager.isConnected)
+                    }
                     
                     if manager.thermostat?.isHoliday == true {
                         Button(role: .destructive, action: {

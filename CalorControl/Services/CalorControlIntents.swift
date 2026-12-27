@@ -259,6 +259,82 @@ public struct ToggleChildLockIntent: AppIntent {
     }
 }
 
+/// Kurzbefehl: Eigene Heizszene per Namen starten
+public struct RunCustomSceneIntent: AppIntent {
+    public static var title: LocalizedStringResource = "Eigene Heizszene starten"
+    public static var description = IntentDescription("Führt eine selbst angelegte CalorControl-Szene für ausgewählte Räume aus.")
+    public static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Szene", requestValueDialog: "Welche eigene Szene soll gestartet werden?")
+    public var sceneName: String
+
+    public static var parameterSummary: some ParameterSummary {
+        Summary("Eigene Szene \(\.$sceneName) starten")
+    }
+
+    public init() {}
+
+    private static func normalize(_ text: String) -> String {
+        let folded = text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .replacingOccurrences(of: "ae", with: "a")
+            .replacingOccurrences(of: "oe", with: "o")
+            .replacingOccurrences(of: "ue", with: "u")
+            .replacingOccurrences(of: "ß", with: "ss")
+        let cleaned = folded.unicodeScalars.filter {
+            CharacterSet.alphanumerics.contains($0) || CharacterSet.whitespaces.contains($0)
+        }
+        return String(String.UnicodeScalarView(cleaned)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @MainActor
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        let scenes = HeatingHistoryStore.shared.customScenes
+        guard !scenes.isEmpty else {
+            return .result(dialog: "Es sind noch keine eigenen Szenen in CalorControl gespeichert.")
+        }
+        let query = Self.normalize(sceneName)
+        let matched = scenes.first(where: { Self.normalize($0.name) == query })
+            ?? scenes.first(where: {
+                let n = Self.normalize($0.name)
+                return !n.isEmpty && (n.contains(query) || query.contains(n))
+            })
+        guard let targetScene = matched else {
+            let names = scenes.map(\.name).joined(separator: ", ")
+            return .result(dialog: "Szene „\(sceneName)“ nicht gefunden. Verfügbare Szenen: \(names).")
+        }
+
+        let manager = ThermostatManager.shared
+        let store = StoreManager.shared
+        if !manager.isDemoMode {
+            for _ in 0..<10 {
+                if manager.bluetoothState == .poweredOn { break }
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+            guard manager.bluetoothState == .poweredOn else {
+                return .result(dialog: "Bluetooth ist derzeit nicht eingeschaltet.")
+            }
+        }
+
+        let accessible = manager.discoveredDevices.filter {
+            store.canAccessDevice($0.id, in: manager.discoveredDevices)
+        }
+        guard !accessible.isEmpty else {
+            return .result(dialog: "Keine konfigurierten Thermostate gefunden.")
+        }
+
+        manager.runCustomScene(targetScene, accessibleDevices: accessible)
+        for _ in 0..<125 {
+            if !manager.isRunningScene { break }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        if let result = manager.sceneResultBanner {
+            return .result(dialog: "\(result)")
+        }
+        return .result(dialog: "\(targetScene.name) wurde ausgeführt.")
+    }
+}
+
 /// Registriert die Standard-Siri-Kurzbefehle automatisch beim iOS-System
 public struct CalorControlShortcuts: AppShortcutsProvider {
     public static var shortcutTileColor: ShortcutTileColor = .orange
@@ -293,6 +369,15 @@ public struct CalorControlShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Heizszene starten",
             systemImageName: "house.fill"
+        )
+        AppShortcut(
+            intent: RunCustomSceneIntent(),
+            phrases: [
+                "Eigene Szene mit \(.applicationName) starten",
+                "Szene in \(.applicationName) ausführen"
+            ],
+            shortTitle: "Eigene Szene",
+            systemImageName: "sparkles"
         )
     }
 }

@@ -40,6 +40,8 @@
 		11000031 /* FAQView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000033 /* FAQView.swift */; };
 		11000032 /* HeatingHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000034 /* HeatingHistoryView.swift */; };
 		11000033 /* MaintenanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000035 /* MaintenanceView.swift */; };
+		11000034 /* DayTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000036 /* DayTimelineView.swift */; };
+		11000035 /* CustomScenesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22000037 /* CustomScenesView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,6 +104,8 @@
 		22000033 /* FAQView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FAQView.swift; sourceTree = "<group>"; };
 		22000034 /* HeatingHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatingHistoryView.swift; sourceTree = "<group>"; };
 		22000035 /* MaintenanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaintenanceView.swift; sourceTree = "<group>"; };
+		22000036 /* DayTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTimelineView.swift; sourceTree = "<group>"; };
+		22000037 /* CustomScenesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomScenesView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -184,6 +188,8 @@
 				22000033 /* FAQView.swift */,
 				22000034 /* HeatingHistoryView.swift */,
 				22000035 /* MaintenanceView.swift */,
+				22000036 /* DayTimelineView.swift */,
+				22000037 /* CustomScenesView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -386,6 +392,8 @@
 				11000031 /* FAQView.swift in Sources */,
 				11000032 /* HeatingHistoryView.swift in Sources */,
 				11000033 /* MaintenanceView.swift in Sources */,
+				11000034 /* DayTimelineView.swift in Sources */,
+				11000035 /* CustomScenesView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -522,7 +530,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -533,7 +541,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -550,7 +558,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CalorControl/CalorControl.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				ENABLE_PREVIEWS = YES;
@@ -561,7 +569,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -576,7 +584,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				GENERATE_INFOPLIST_KEY = NO;
 				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
@@ -586,7 +594,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -603,7 +611,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = CalorControlWidgets/CalorControlWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = 4P3Y84ZV4F;
 				GENERATE_INFOPLIST_KEY = NO;
 				INFOPLIST_FILE = CalorControlWidgets/Info.plist;
@@ -613,7 +621,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.smart.CalorControl.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

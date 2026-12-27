@@ -70,6 +70,7 @@ public final class StoreManager: ObservableObject {
     
     /// Prüft, ob das Thermostat an Index `index` (oder mit `deviceId` in `devices`) kostenlos bedienbar ist
     public func canAccessDevice(_ deviceId: UUID, in devices: [DiscoveredDevice]) -> Bool {
+        if ThermostatManager.shared.isDemoMode { return true }
         if isProUnlocked { return true }
         guard let index = devices.firstIndex(where: { $0.id == deviceId }) else {
             return devices.count < Self.freeDeviceLimit

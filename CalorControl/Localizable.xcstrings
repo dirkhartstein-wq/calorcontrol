@@ -2560,6 +2560,596 @@
           }
         }
       }
+    },
+    "Feste Temperatur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed Temperature"
+          }
+        }
+      }
+    },
+    "Boost (80%)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boost (80%)"
+          }
+        }
+      }
+    },
+    "Aus (4,5 °C)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off (4.5 °C)"
+          }
+        }
+      }
+    },
+    "24h-Tagesübersicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24h Day Timeline"
+          }
+        }
+      }
+    },
+    "Szenen & Urlaubs-Planer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scenes & Holiday Planner"
+          }
+        }
+      }
+    },
+    "Eigene Szenen & Urlaubs-Planer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom Scenes & Holiday Planner"
+          }
+        }
+      }
+    },
+    "Eigene Szenen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom Scenes"
+          }
+        }
+      }
+    },
+    "Eigene Szenen erscheinen oben in der Szenen-Leiste und lassen sich auch per Siri („Eigene Szene mit CalorControl starten“) auslösen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom scenes appear in the top scenes bar and can also be triggered with Siri (“Start custom scene with CalorControl”)."
+          }
+        }
+      }
+    },
+    "Noch keine eigenen Szenen angelegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No custom scenes created yet."
+          }
+        }
+      }
+    },
+    "Neue Szene erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create New Scene"
+          }
+        }
+      }
+    },
+    "Neue Szene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Scene"
+          }
+        }
+      }
+    },
+    "Szene bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Scene"
+          }
+        }
+      }
+    },
+    "Name & Symbol": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name & Icon"
+          }
+        }
+      }
+    },
+    "z. B. Filmabend, Gäste, Büro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Movie Night, Guests, Office"
+          }
+        }
+      }
+    },
+    "Räume & Aktionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rooms & Actions"
+          }
+        }
+      }
+    },
+    "Aktion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Szene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scene"
+          }
+        }
+      }
+    },
+    "Raum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room"
+          }
+        }
+      }
+    },
+    "Räume": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rooms"
+          }
+        }
+      }
+    },
+    "Urlaubs-Planer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday Planner"
+          }
+        }
+      }
+    },
+    "Vorgemerkte Urlaube erinnern dich pünktlich zum Abreisetag per iOS-Mitteilung, damit du sie zu Hause per Bluetooth übertragen kannst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned holidays remind you on departure day via an iOS notification so you can send them over Bluetooth before leaving."
+          }
+        }
+      }
+    },
+    "Keine Urlaube vorgemerkt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No planned holidays yet."
+          }
+        }
+      }
+    },
+    "Urlaub vormerken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan Holiday"
+          }
+        }
+      }
+    },
+    "Jetzt übertragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer Now"
+          }
+        }
+      }
+    },
+    "Alle Thermostate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Thermostats"
+          }
+        }
+      }
+    },
+    "Thermostat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thermostat"
+          }
+        }
+      }
+    },
+    "Bezeichnung & Temperatur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label & Temperature"
+          }
+        }
+      }
+    },
+    "z. B. Skiurlaub, Wochenende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Ski Trip, Weekend"
+          }
+        }
+      }
+    },
+    "Rückkehr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return"
+          }
+        }
+      }
+    },
+    "Erinnerung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminder"
+          }
+        }
+      }
+    },
+    "Erinnerung zum Start (iOS-Mitteilung)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind at start time (iOS Notification)"
+          }
+        }
+      }
+    },
+    "Später vormerken (Erinnerung)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for later (Reminder)"
+          }
+        }
+      }
+    },
+    "Für später vormerken (mit Erinnerung)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for later (with reminder)"
+          }
+        }
+      }
+    },
+    "Urlaub mit Erinnerung vormerken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Planned Holiday & Reminder"
+          }
+        }
+      }
+    },
+    "Urlaub startet heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday starts today"
+          }
+        }
+      }
+    },
+    "Tippe hier, um „%@“ (%.1f °C) jetzt an deine Thermostate zu übertragen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap here to send “%@” (%.1f °C) to your thermostats now."
+          }
+        }
+      }
+    },
+    "Thermostat finden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identify Thermostat"
+          }
+        }
+      }
+    },
+    "Finden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find"
+          }
+        }
+      }
+    },
+    "Abweichung (%.1f° – %.1f°)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mismatch (%.1f° – %.1f°)"
+          }
+        }
+      }
+    },
+    "Abweichung im Raum (%.1f° – %.1f°)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room mismatch (%.1f° – %.1f°)"
+          }
+        }
+      }
+    },
+    "Alle auf %.1f°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set all to %.1f°"
+          }
+        }
+      }
+    },
+    "Angleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match"
+          }
+        }
+      }
+    },
+    "Frost ≤12°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frost ≤12°"
+          }
+        }
+      }
+    },
+    "Eco ≤17,5°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eco ≤17.5°"
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "Komfort ≥21°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comfort ≥21°"
+          }
+        }
+      }
+    },
+    "Warm ≥23°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warm ≥23°"
+          }
+        }
+      }
+    },
+    "Mo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon"
+          }
+        }
+      }
+    },
+    "Di": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tue"
+          }
+        }
+      }
+    },
+    "Mi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wed"
+          }
+        }
+      }
+    },
+    "Do": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu"
+          }
+        }
+      }
+    },
+    "Fr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fri"
+          }
+        }
+      }
+    },
+    "Sa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sat"
+          }
+        }
+      }
+    },
+    "So": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sun"
+          }
+        }
+      }
+    },
+    "Demo-Modus aktiv – Beispieldaten (keine echte Steuerung)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo Mode active – sample data (no real control)"
+          }
+        }
+      }
+    },
+    "Ohne Thermostat ausprobieren (Demo)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Without Thermostat (Demo)"
+          }
+        }
+      }
+    },
+    "Demo-Modus ausprobieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Demo Mode"
+          }
+        }
+      }
+    },
+    "Demo-Modus beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit Demo Mode"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

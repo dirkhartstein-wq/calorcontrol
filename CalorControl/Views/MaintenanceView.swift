@@ -152,6 +152,27 @@ public struct MaintenanceView: View {
                 
                 Spacer()
                 
+                Button(action: {
+                    manager.identifyDevice(dev)
+                }) {
+                    HStack(spacing: 4) {
+                        if manager.identifyingDeviceId == dev.id {
+                            ProgressView().scaleEffect(0.7)
+                        } else {
+                            Image(systemName: "wave.3.right")
+                        }
+                        Text("Finden")
+                    }
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.14))
+                    .foregroundColor(.orange)
+                    .cornerRadius(6)
+                }
+                .buttonStyle(.borderless)
+                .disabled(manager.identifyingDeviceId != nil || manager.isRunningScene)
+                
                 if let synced = saved?.lastSyncedDate ?? saved?.lastUpdated {
                     Text(synced, style: .relative)
                         .font(.caption2)

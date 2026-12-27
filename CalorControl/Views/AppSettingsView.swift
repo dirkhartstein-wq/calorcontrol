@@ -6,11 +6,14 @@ import AppIntents
 public struct AppSettingsView: View {
     @ObservedObject private var settingsManager = AppSettingsManager.shared
     @ObservedObject private var store = StoreManager.shared
+    @ObservedObject private var manager = ThermostatManager.shared
     @Environment(\.presentationMode) var presentationMode
     
     @State private var showOfferCodeRedemption: Bool = false
     @State private var showFAQSheet: Bool = false
     @State private var showMaintenanceSheet: Bool = false
+    @State private var showTimelineSheet: Bool = false
+    @State private var showCustomScenesSheet: Bool = false
     
     public init() {}
     
@@ -70,6 +73,14 @@ public struct AppSettingsView: View {
                 
                 // MARK: - Wartung & Hilfe
                 Section(header: Text("Wartung & Hilfe")) {
+                    Button(action: { showTimelineSheet = true }) {
+                        Label("24h-Tagesübersicht", systemImage: "calendar.day.timeline.left")
+                            .foregroundColor(.primary)
+                    }
+                    Button(action: { showCustomScenesSheet = true }) {
+                        Label("Eigene Szenen & Urlaubs-Planer", systemImage: "sparkles.rectangle.stack")
+                            .foregroundColor(.primary)
+                    }
                     Button(action: { showMaintenanceSheet = true }) {
                         Label("Batterie & Signal", systemImage: "battery.100")
                             .foregroundColor(.primary)
@@ -77,6 +88,20 @@ public struct AppSettingsView: View {
                     Button(action: { showFAQSheet = true }) {
                         Label("Hilfe & FAQ", systemImage: "questionmark.circle")
                             .foregroundColor(.primary)
+                    }
+                    Button(action: {
+                        if manager.isDemoMode {
+                            manager.exitDemoMode()
+                        } else {
+                            manager.enterDemoMode()
+                            presentationMode.wrappedValue.dismiss()
+                        }
+                    }) {
+                        Label(
+                            manager.isDemoMode ? "Demo-Modus beenden" : "Demo-Modus ausprobieren",
+                            systemImage: manager.isDemoMode ? "stop.circle.fill" : "play.circle.fill"
+                        )
+                        .foregroundColor(.purple)
                     }
                 }
                 
@@ -166,7 +191,13 @@ public struct AppSettingsView: View {
             FAQView()
         }
         .sheet(isPresented: $showMaintenanceSheet) {
-            MaintenanceView(manager: ThermostatManager.shared)
+            MaintenanceView(manager: manager)
+        }
+        .sheet(isPresented: $showTimelineSheet) {
+            DayTimelineView(manager: manager)
+        }
+        .sheet(isPresented: $showCustomScenesSheet) {
+            CustomScenesView(manager: manager)
         }
     }
     

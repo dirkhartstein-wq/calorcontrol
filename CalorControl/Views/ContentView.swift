@@ -5,6 +5,7 @@ public struct ContentView: View {
     @ObservedObject private var manager = ThermostatManager.shared
     @StateObject private var store = StoreManager.shared
     @ObservedObject private var settingsManager = AppSettingsManager.shared
+    @ObservedObject private var historyStore = HeatingHistoryStore.shared
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     
     @State private var showingDetail = false
@@ -16,6 +17,8 @@ public struct ContentView: View {
     @State private var showSettingsSheet = false
     @State private var showHistorySheet = false
     @State private var showMaintenanceSheet = false
+    @State private var showTimelineSheet = false
+    @State private var showCustomScenesSheet = false
     @State private var showFAQSheet = false
     @State private var showSupportedDevicesSheet = false
     @State private var showProUpgradeSheet = false
@@ -36,6 +39,7 @@ public struct ContentView: View {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     VStack(spacing: 0) {
                         statusBanner
+                        demoModeBanner
                         scenesBar
                         scanAndDeviceList
                     }
@@ -62,6 +66,12 @@ public struct ContentView: View {
                                             settingsManager.settings.dashboardLayout == .cards ? "Zu kompakter Liste wechseln" : "Zu Kacheln wechseln",
                                             systemImage: settingsManager.settings.dashboardLayout == .cards ? "list.bullet" : "square.grid.2x2"
                                         )
+                                    }
+                                    Button(action: { showTimelineSheet = true }) {
+                                        Label("24h-Tagesübersicht", systemImage: "calendar.day.timeline.left")
+                                    }
+                                    Button(action: { showCustomScenesSheet = true }) {
+                                        Label("Szenen & Urlaubs-Planer", systemImage: "sparkles.rectangle.stack")
                                     }
                                     Button(action: { showSettingsSheet = true }) {
                                         Label("Einstellungen & Design", systemImage: "gearshape")
@@ -101,6 +111,7 @@ public struct ContentView: View {
                 NavigationView {
                     VStack(spacing: 0) {
                         statusBanner
+                        demoModeBanner
                         scenesBar
                         scanAndDeviceList
                     }
@@ -117,6 +128,12 @@ public struct ContentView: View {
                     .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) {
                             Menu {
+                                Button(action: { showTimelineSheet = true }) {
+                                    Label("24h-Tagesübersicht", systemImage: "calendar.day.timeline.left")
+                                }
+                                Button(action: { showCustomScenesSheet = true }) {
+                                    Label("Szenen & Urlaubs-Planer", systemImage: "sparkles.rectangle.stack")
+                                }
                                 Button(action: { showSettingsSheet = true }) {
                                     Label("Design & Einstellungen", systemImage: "gearshape")
                                 }
@@ -171,6 +188,12 @@ public struct ContentView: View {
         }
         .sheet(isPresented: $showMaintenanceSheet) {
             MaintenanceView(manager: manager)
+        }
+        .sheet(isPresented: $showTimelineSheet) {
+            DayTimelineView(manager: manager)
+        }
+        .sheet(isPresented: $showCustomScenesSheet) {
+            CustomScenesView(manager: manager)
         }
         .sheet(isPresented: $showFAQSheet) {
             FAQView()
@@ -259,7 +282,7 @@ public struct ContentView: View {
     
     @ViewBuilder
     private func deviceItemView(device: DiscoveredDevice, index: Int) -> some View {
-        let isLockedByPro = !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
+        let isLockedByPro = !manager.isDemoMode && !store.isProUnlocked && index >= StoreManager.freeDeviceLimit
         if settingsManager.settings.dashboardLayout == .cards {
             ThermostatCardView(
                 manager: manager,
@@ -286,6 +309,22 @@ public struct ContentView: View {
             )
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             .listRowBackground(Color.clear)
+            .contextMenu {
+                if !isLockedByPro {
+                    Button(action: { manager.identifyDevice(device) }) {
+                        Label("Thermostat finden", systemImage: "wave.3.right")
+                    }
+                    Button(action: {
+                        renameInput = device.customName ?? ""
+                        renamingDevice = device
+                    }) {
+                        Label("Umbenennen", systemImage: "pencil")
+                    }
+                }
+                Button(role: .destructive) { deviceToDelete = device } label: {
+                    Label("Löschen", systemImage: "trash")
+                }
+            }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive) { deviceToDelete = device } label: { Label("Löschen", systemImage: "trash") }
             }
@@ -389,9 +428,46 @@ public struct ContentView: View {
                     if isLockedByPro { showProUpgradeSheet = true } else { manager.selectAndConnect(to: device); showingDetail = true }
                 }
             }
+            .contextMenu {
+                if !isLockedByPro {
+                    Button(action: { manager.identifyDevice(device) }) {
+                        Label("Thermostat finden", systemImage: "wave.3.right")
+                    }
+                }
+                Button(role: .destructive) { deviceToDelete = device } label: {
+                    Label("Löschen", systemImage: "trash")
+                }
+            }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive) { deviceToDelete = device } label: { Label("Löschen", systemImage: "trash") }
             }
+        }
+    }
+    
+    @ViewBuilder
+    private var demoModeBanner: some View {
+        if manager.isDemoMode {
+            HStack(spacing: 8) {
+                Image(systemName: "play.rectangle.fill")
+                    .foregroundColor(.purple)
+                Text("Demo-Modus aktiv – Beispieldaten (keine echte Steuerung)")
+                    .font(.caption.bold())
+                    .foregroundColor(.purple)
+                    .lineLimit(2)
+                Spacer()
+                Button("Beenden") {
+                    manager.exitDemoMode()
+                }
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color.purple.opacity(0.18))
+                .foregroundColor(.purple)
+                .cornerRadius(8)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.purple.opacity(0.10))
         }
     }
     
@@ -486,6 +562,43 @@ public struct ContentView: View {
                                 }
                                 .buttonStyle(.plain)
                             }
+                            
+                            ForEach(historyStore.customScenes) { customScene in
+                                let customTint = CustomScenesView.color(for: customScene.colorName)
+                                Button(action: {
+                                    manager.runCustomScene(customScene, accessibleDevices: accessibleDevices)
+                                }) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: customScene.iconName)
+                                            .font(.caption2.bold())
+                                        Text(customScene.name)
+                                            .font(.caption.bold())
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(customTint.opacity(0.16))
+                                    .foregroundColor(customTint)
+                                    .cornerRadius(10)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            
+                            Button(action: { showCustomScenesSheet = true }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus")
+                                        .font(.caption2.bold())
+                                    Text("Szene")
+                                        .font(.caption.bold())
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(Color.primary.opacity(0.08))
+                                .foregroundColor(.primary)
+                                .cornerRadius(10)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -675,6 +788,15 @@ public struct ContentView: View {
                             .font(.subheadline)
                             .padding(.top, 4)
                         }
+                        
+                        if !manager.isDemoMode {
+                            Button(action: { manager.enterDemoMode() }) {
+                                Label("Ohne Thermostat ausprobieren (Demo)", systemImage: "play.circle.fill")
+                                    .font(.subheadline.bold())
+                                    .foregroundColor(.purple)
+                            }
+                            .padding(.top, 4)
+                        }
                     }
                     .padding(.vertical, 12)
                 } else if settingsManager.settings.groupDevicesByRoom {
@@ -707,6 +829,39 @@ public struct ContentView: View {
                             }
                             .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 2, trailing: 16))
                             .listRowBackground(Color.clear)
+                            
+                            let roomTemps = accessibleInRoom.compactMap { $0.lastTemperature ?? manager.loadSavedState(for: $0.id)?.targetTemperature }
+                            if let minT = roomTemps.min(), let maxT = roomTemps.max(), (maxT - minT) >= 0.5 {
+                                let syncTemp = accessibleInRoom.first(where: { $0.id == manager.connectedPeripheral?.identifier })?.lastTemperature ?? roomTemps.first ?? maxT
+                                HStack(spacing: 6) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .font(.caption2)
+                                        .foregroundColor(.orange)
+                                    Text(String(format: NSLocalizedString("Abweichung (%.1f° – %.1f°)", comment: "Room temperature mismatch"), minT, maxT))
+                                        .font(.caption2.bold())
+                                        .foregroundColor(.orange)
+                                    Spacer()
+                                    Button(String(format: NSLocalizedString("Alle auf %.1f°", comment: "Sync room to temperature"), syncTemp)) {
+                                        manager.applyRoomAction(roomName: roomKey, label: String(format: "%.1f°C", syncTemp), devices: accessibleInRoom) {
+                                            $0.setTemperature(syncTemp)
+                                        }
+                                    }
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.orange.opacity(0.18))
+                                    .foregroundColor(.orange)
+                                    .cornerRadius(6)
+                                    .buttonStyle(.borderless)
+                                    .disabled(manager.isRunningScene)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.orange.opacity(0.10))
+                                .cornerRadius(8)
+                                .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                                .listRowBackground(Color.clear)
+                            }
                         } else {
                             Text(LocalizedStringKey(roomKey))
                                 .font(.caption.bold())

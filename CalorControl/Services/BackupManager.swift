@@ -139,6 +139,8 @@ public final class BackupManager: ObservableObject {
             appSettings: AppSettingsManager.shared.settings,
             customTemplates: HeatingHistoryStore.shared.customTemplates,
             heatingHistory: Array(HeatingHistoryStore.shared.entries.suffix(150)),
+            customScenes: HeatingHistoryStore.shared.customScenes,
+            plannedHolidays: HeatingHistoryStore.shared.plannedHolidays,
             appVersion: AppVersion.fullString,
             isStoredInICloud: true
         )

@@ -98,6 +98,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
     public var appSettings: AppSettings?
     public var customTemplates: [CustomScheduleTemplate]?
     public var heatingHistory: [HeatingHistoryEntry]?
+    public var customScenes: [CustomHeatingScene]?
+    public var plannedHolidays: [PlannedHoliday]?
     public var appVersion: String
     public var isStoredInICloud: Bool
     
@@ -129,6 +131,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         appSettings: AppSettings? = nil,
         customTemplates: [CustomScheduleTemplate]? = nil,
         heatingHistory: [HeatingHistoryEntry]? = nil,
+        customScenes: [CustomHeatingScene]? = nil,
+        plannedHolidays: [PlannedHoliday]? = nil,
         appVersion: String = AppVersion.fullString,
         isStoredInICloud: Bool = true
     ) {
@@ -143,6 +147,8 @@ public struct AppBackup: Codable, Identifiable, Equatable {
         self.appSettings = appSettings
         self.customTemplates = customTemplates
         self.heatingHistory = heatingHistory
+        self.customScenes = customScenes
+        self.plannedHolidays = plannedHolidays
         self.appVersion = appVersion
         self.isStoredInICloud = isStoredInICloud
     }

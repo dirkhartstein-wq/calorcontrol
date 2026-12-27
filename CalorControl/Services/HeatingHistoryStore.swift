@@ -16,12 +16,18 @@ public final class HeatingHistoryStore: ObservableObject {
     private static let batteryNotifyThrottleSeconds: TimeInterval = 7 * 24 * 60 * 60
     
     private let templatesDefaultsKey = "CalorControl_CustomTemplates_v1"
+    private let scenesDefaultsKey = "CalorControl_CustomScenes_v1"
+    private let holidaysDefaultsKey = "CalorControl_PlannedHolidays_v1"
     private let lastBatteryNotifyKey = "CalorControl_LastBatteryNotify_v1"
     private let historyKVSKey = "CalorControl_HeatingHistory_KVS_v1"
     private let templatesKVSKey = "CalorControl_CustomTemplates_KVS_v1"
+    private let scenesKVSKey = "CalorControl_CustomScenes_KVS_v1"
+    private let holidaysKVSKey = "CalorControl_PlannedHolidays_KVS_v1"
     
     @Published public private(set) var entries: [HeatingHistoryEntry] = []
     @Published public private(set) var customTemplates: [CustomScheduleTemplate] = []
+    @Published public private(set) var customScenes: [CustomHeatingScene] = []
+    @Published public private(set) var plannedHolidays: [PlannedHoliday] = []
     
     private var localHistoryURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -31,6 +37,8 @@ public final class HeatingHistoryStore: ObservableObject {
     private init() {
         loadLocalHistory()
         loadLocalTemplates()
+        loadLocalScenes()
+        loadLocalHolidays()
         mergeFromICloud()
         
         NotificationCenter.default.addObserver(
@@ -48,6 +56,7 @@ public final class HeatingHistoryStore: ObservableObject {
     // MARK: - Heizverlauf aufzeichnen
     
     public func recordSample(from thermostat: Thermostat) {
+        if ThermostatManager.shared.isDemoMode { return }
         let now = Date()
         let mode: String
         if thermostat.isBoost {
@@ -119,16 +128,97 @@ public final class HeatingHistoryStore: ObservableObject {
         syncTemplatesToICloud()
     }
     
+    // MARK: - Eigene Heizszenen
+    
+    public func saveCustomScene(_ scene: CustomHeatingScene) {
+        if let idx = customScenes.firstIndex(where: { $0.id == scene.id }) {
+            customScenes[idx] = scene
+        } else {
+            customScenes.insert(scene, at: 0)
+        }
+        saveLocalScenes()
+        syncScenesToICloud()
+        AppLogger.shared.log("CMD", "Eigene Szene '\(scene.name)' gespeichert (\(scene.rules.count) Regeln)")
+    }
+    
+    public func deleteCustomScene(id: UUID) {
+        customScenes.removeAll { $0.id == id }
+        saveLocalScenes()
+        syncScenesToICloud()
+    }
+    
+    // MARK: - Vorgemerkte Urlaube (mit lokaler Start-Erinnerung)
+    
+    public func savePlannedHoliday(_ holiday: PlannedHoliday) {
+        if let idx = plannedHolidays.firstIndex(where: { $0.id == holiday.id }) {
+            plannedHolidays[idx] = holiday
+        } else {
+            plannedHolidays.append(holiday)
+        }
+        plannedHolidays.sort { $0.startDate < $1.startDate }
+        saveLocalHolidays()
+        syncHolidaysToICloud()
+        
+        if holiday.reminderScheduled {
+            requestNotificationPermissionIfNeeded()
+            scheduleHolidayReminder(for: holiday)
+        } else {
+            cancelHolidayReminder(id: holiday.id)
+        }
+        AppLogger.shared.log("CMD", "Urlaub '\(holiday.title)' vorgemerkt")
+    }
+    
+    public func deletePlannedHoliday(id: UUID) {
+        plannedHolidays.removeAll { $0.id == id }
+        saveLocalHolidays()
+        syncHolidaysToICloud()
+        cancelHolidayReminder(id: id)
+    }
+    
+    private func scheduleHolidayReminder(for holiday: PlannedHoliday) {
+        #if canImport(UserNotifications)
+        let center = UNUserNotificationCenter.current()
+        let identifier = "calorcontrol_holiday_\(holiday.id.uuidString)"
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        guard holiday.startDate > Date().addingTimeInterval(5) else { return }
+        
+        let content = UNMutableNotificationContent()
+        content.title = NSLocalizedString("Urlaub startet heute", comment: "Planned holiday reminder title")
+        let template = NSLocalizedString("Tippe hier, um „%@“ (%.1f °C) jetzt an deine Thermostate zu übertragen.", comment: "Planned holiday reminder body")
+        content.body = String(format: template, holiday.title, holiday.temperature)
+        content.sound = .default
+        
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: holiday.startDate)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        center.add(request)
+        #endif
+    }
+    
+    private func cancelHolidayReminder(id: UUID) {
+        #if canImport(UserNotifications)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["calorcontrol_holiday_\(id.uuidString)"])
+        #endif
+    }
+    
     // MARK: - Backup-Wiederherstellung / Zusammenführen
     
     public func replaceOrMerge(
         history: [HeatingHistoryEntry],
         templates: [CustomScheduleTemplate],
+        scenes: [CustomHeatingScene] = [],
+        holidays: [PlannedHoliday] = [],
         clearExisting: Bool
     ) {
         if clearExisting {
             entries = history.sorted { $0.timestamp < $1.timestamp }
             customTemplates = templates.sorted { $0.createdAt > $1.createdAt }
+            if !scenes.isEmpty {
+                customScenes = scenes.sorted { $0.createdAt > $1.createdAt }
+            }
+            if !holidays.isEmpty {
+                plannedHolidays = holidays.sorted { $0.startDate < $1.startDate }
+            }
         } else {
             var entryMap = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
             for h in history { entryMap[h.id] = h }
@@ -137,10 +227,20 @@ public final class HeatingHistoryStore: ObservableObject {
             var tplMap = Dictionary(uniqueKeysWithValues: customTemplates.map { ($0.id, $0) })
             for t in templates { tplMap[t.id] = t }
             customTemplates = tplMap.values.sorted { $0.createdAt > $1.createdAt }
+            
+            var sceneMap = Dictionary(uniqueKeysWithValues: customScenes.map { ($0.id, $0) })
+            for s in scenes { sceneMap[s.id] = s }
+            customScenes = sceneMap.values.sorted { $0.createdAt > $1.createdAt }
+            
+            var holMap = Dictionary(uniqueKeysWithValues: plannedHolidays.map { ($0.id, $0) })
+            for hol in holidays { holMap[hol.id] = hol }
+            plannedHolidays = holMap.values.sorted { $0.startDate < $1.startDate }
         }
         trimEntries()
         saveLocalHistory()
         saveLocalTemplates()
+        saveLocalScenes()
+        saveLocalHolidays()
         syncToICloud()
     }
     
@@ -214,6 +314,7 @@ public final class HeatingHistoryStore: ObservableObject {
     }
     
     public func maybeNotifyLowBattery(for thermostat: Thermostat) {
+        if ThermostatManager.shared.isDemoMode { return }
         guard thermostat.isLowBattery,
               AppSettingsManager.shared.settings.lowBatteryNotificationsEnabled else { return }
         
@@ -287,9 +388,41 @@ public final class HeatingHistoryStore: ObservableObject {
         }
     }
     
+    private func loadLocalScenes() {
+        guard let data = UserDefaults.standard.data(forKey: scenesDefaultsKey),
+              let decoded = try? JSONDecoder().decode([CustomHeatingScene].self, from: data) else {
+            customScenes = []
+            return
+        }
+        customScenes = decoded.sorted { $0.createdAt > $1.createdAt }
+    }
+    
+    private func saveLocalScenes() {
+        if let data = try? JSONEncoder().encode(customScenes) {
+            UserDefaults.standard.set(data, forKey: scenesDefaultsKey)
+        }
+    }
+    
+    private func loadLocalHolidays() {
+        guard let data = UserDefaults.standard.data(forKey: holidaysDefaultsKey),
+              let decoded = try? JSONDecoder().decode([PlannedHoliday].self, from: data) else {
+            plannedHolidays = []
+            return
+        }
+        plannedHolidays = decoded.sorted { $0.startDate < $1.startDate }
+    }
+    
+    private func saveLocalHolidays() {
+        if let data = try? JSONEncoder().encode(plannedHolidays) {
+            UserDefaults.standard.set(data, forKey: holidaysDefaultsKey)
+        }
+    }
+    
     public func syncToICloud() {
         syncHistoryToICloud()
         syncTemplatesToICloud()
+        syncScenesToICloud()
+        syncHolidaysToICloud()
     }
     
     private func syncHistoryToICloud() {
@@ -307,10 +440,24 @@ public final class HeatingHistoryStore: ObservableObject {
         kvs.synchronize()
     }
     
+    private func syncScenesToICloud() {
+        guard let data = try? JSONEncoder().encode(customScenes), data.count < 150_000 else { return }
+        let kvs = NSUbiquitousKeyValueStore.default
+        kvs.set(data, forKey: scenesKVSKey)
+        kvs.synchronize()
+    }
+    
+    private func syncHolidaysToICloud() {
+        guard let data = try? JSONEncoder().encode(plannedHolidays), data.count < 100_000 else { return }
+        let kvs = NSUbiquitousKeyValueStore.default
+        kvs.set(data, forKey: holidaysKVSKey)
+        kvs.synchronize()
+    }
+    
     private func mergeFromICloud() {
         let kvs = NSUbiquitousKeyValueStore.default
         kvs.synchronize()
-        var changedHistory = false
+        var changedAny = false
         if let data = kvs.data(forKey: historyKVSKey),
            let cloudEntries = try? JSONDecoder().decode([HeatingHistoryEntry].self, from: data) {
             var map = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
@@ -320,11 +467,10 @@ public final class HeatingHistoryStore: ObservableObject {
                 entries = map.values.sorted { $0.timestamp < $1.timestamp }
                 trimEntries()
                 saveLocalHistory()
-                changedHistory = true
+                changedAny = true
             }
         }
         
-        var changedTemplates = false
         if let data = kvs.data(forKey: templatesKVSKey),
            let cloudTemplates = try? JSONDecoder().decode([CustomScheduleTemplate].self, from: data) {
             var map = Dictionary(uniqueKeysWithValues: customTemplates.map { ($0.id, $0) })
@@ -333,11 +479,35 @@ public final class HeatingHistoryStore: ObservableObject {
             if map.count > beforeCount {
                 customTemplates = map.values.sorted { $0.createdAt > $1.createdAt }
                 saveLocalTemplates()
-                changedTemplates = true
+                changedAny = true
             }
         }
-        if changedHistory || changedTemplates {
-            AppLogger.shared.log("BACKUP", "Verlauf/Vorlagen aus iCloud zusammengeführt")
+        
+        if let data = kvs.data(forKey: scenesKVSKey),
+           let cloudScenes = try? JSONDecoder().decode([CustomHeatingScene].self, from: data) {
+            var map = Dictionary(uniqueKeysWithValues: customScenes.map { ($0.id, $0) })
+            let beforeCount = map.count
+            for s in cloudScenes { map[s.id] = s }
+            if map.count > beforeCount {
+                customScenes = map.values.sorted { $0.createdAt > $1.createdAt }
+                saveLocalScenes()
+                changedAny = true
+            }
+        }
+        
+        if let data = kvs.data(forKey: holidaysKVSKey),
+           let cloudHolidays = try? JSONDecoder().decode([PlannedHoliday].self, from: data) {
+            var map = Dictionary(uniqueKeysWithValues: plannedHolidays.map { ($0.id, $0) })
+            let beforeCount = map.count
+            for h in cloudHolidays { map[h.id] = h }
+            if map.count > beforeCount {
+                plannedHolidays = map.values.sorted { $0.startDate < $1.startDate }
+                saveLocalHolidays()
+                changedAny = true
+            }
+        }
+        if changedAny {
+            AppLogger.shared.log("BACKUP", "Verlauf/Vorlagen/Szenen aus iCloud zusammengeführt")
         }
     }
     

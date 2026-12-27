@@ -212,6 +212,12 @@ public class ThermostatManager: NSObject, ObservableObject {
     @Published public var isRunningScene: Bool = false
     @Published public var sceneProgressText: String = ""
     @Published public var sceneResultBanner: String? = nil
+    @Published public var isDemoMode: Bool = false
+    @Published public var identifyingDeviceId: UUID? = nil
+    
+    private var demoThermostats: [UUID: Thermostat] = [:]
+    private var realDevicesBackup: [DiscoveredDevice] = []
+    private var realThermostatBackup: Thermostat? = nil
     
     private var centralManager: CBCentralManager!
     private var commandCharacteristic: CBCharacteristic? = nil
@@ -505,6 +511,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     public func saveCurrentState() {
         guard let current = thermostat else { return }
+        if isDemoMode {
+            demoThermostats[current.id] = current
+            return
+        }
         var dict = loadSavedStates()
         if let encoded = try? JSONEncoder().encode(current) {
             dict[current.id.uuidString] = encoded
@@ -515,6 +525,7 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Veröffentlicht den letzten bekannten Status aller Thermostate in die App Group für WidgetKit
     public func publishWidgetSnapshots() {
+        if isDemoMode { return }
         let snapshots: [WidgetThermostatSnapshot] = discoveredDevices.map { dev in
             let saved = loadSavedState(for: dev.id)
             let temp = dev.lastTemperature ?? saved?.targetTemperature ?? 20.0
@@ -541,12 +552,147 @@ public class ThermostatManager: NSObject, ObservableObject {
     }
     
     public func loadSavedState(for id: UUID) -> Thermostat? {
+        if isDemoMode {
+            return demoThermostats[id]
+        }
         let dict = loadSavedStates()
         guard let data = dict[id.uuidString],
               let decoded = try? JSONDecoder().decode(Thermostat.self, from: data) else {
             return nil
         }
         return decoded
+    }
+    
+    // MARK: - Interaktiver Demo-Modus (100% lokal im Arbeitsspeicher)
+    
+    /// Startet den interaktiven Demo-Modus mit 4 Beispielthermostaten ohne echte BLE-/iCloud-Änderungen
+    public func enterDemoMode() {
+        guard !isDemoMode else { return }
+        if isScanning { stopScan() }
+        if isConnected || isConnecting { disconnect() }
+        
+        realDevicesBackup = discoveredDevices
+        realThermostatBackup = thermostat
+        isDemoMode = true
+        demoThermostats.removeAll()
+        unassignedDevices.removeAll()
+        pairingDetectedThermostat = nil
+        
+        let living1Id = UUID(uuidString: "11111111-1111-4111-8111-000000000001")!
+        let living2Id = UUID(uuidString: "11111111-1111-4111-8111-000000000002")!
+        let kidsId    = UUID(uuidString: "11111111-1111-4111-8111-000000000003")!
+        let bathId    = UUID(uuidString: "11111111-1111-4111-8111-000000000004")!
+        
+        func makeWeek(_ weekdaySlots: [ScheduleSlot], _ weekendSlots: [ScheduleSlot]) -> [DaySchedule] {
+            (0..<7).map { d in
+                DaySchedule(dayIndex: d, slots: d >= 5 ? weekendSlots : weekdaySlots)
+            }
+        }
+        
+        let livingWeek = makeWeek(
+            [
+                ScheduleSlot(endHour: 6, endMinute: 30, temperature: 17.5),
+                ScheduleSlot(endHour: 22, endMinute: 0, temperature: 21.5),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 17.5)
+            ],
+            [
+                ScheduleSlot(endHour: 8, endMinute: 0, temperature: 18.0),
+                ScheduleSlot(endHour: 23, endMinute: 0, temperature: 22.0),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 18.0)
+            ]
+        )
+        let kidsWeek = makeWeek(
+            [
+                ScheduleSlot(endHour: 6, endMinute: 0, temperature: 17.0),
+                ScheduleSlot(endHour: 8, endMinute: 0, temperature: 20.5),
+                ScheduleSlot(endHour: 14, endMinute: 0, temperature: 18.0),
+                ScheduleSlot(endHour: 20, endMinute: 30, temperature: 21.0),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 17.0)
+            ],
+            [
+                ScheduleSlot(endHour: 8, endMinute: 0, temperature: 17.5),
+                ScheduleSlot(endHour: 21, endMinute: 0, temperature: 21.0),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 17.5)
+            ]
+        )
+        let bathWeek = makeWeek(
+            [
+                ScheduleSlot(endHour: 5, endMinute: 30, temperature: 18.0),
+                ScheduleSlot(endHour: 8, endMinute: 30, temperature: 23.0),
+                ScheduleSlot(endHour: 18, endMinute: 0, temperature: 18.5),
+                ScheduleSlot(endHour: 22, endMinute: 0, temperature: 22.5),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 18.0)
+            ],
+            [
+                ScheduleSlot(endHour: 7, endMinute: 30, temperature: 18.5),
+                ScheduleSlot(endHour: 11, endMinute: 0, temperature: 23.5),
+                ScheduleSlot(endHour: 19, endMinute: 0, temperature: 19.0),
+                ScheduleSlot(endHour: 22, endMinute: 30, temperature: 23.0),
+                ScheduleSlot(endHour: 24, endMinute: 0, temperature: 18.5)
+            ]
+        )
+        
+        let now = Date()
+        let demoList: [Thermostat] = [
+            Thermostat(id: living1Id, name: "CC-RT-BLE", customName: "Wohnzimmer • Sofa", rssi: -64, targetTemperature: 21.5, valvePosition: 42, isManual: false, isBoost: false, isHoliday: false, isLowBattery: false, isWindowOpen: false, isLocked: false, roomName: "Wohnzimmer", comfortTemperature: 21.5, ecoTemperature: 17.5, lastUpdated: now, lastSyncedDate: now, weeklySchedule: livingWeek, syncedScheduleDays: Set(0..<7)),
+            Thermostat(id: living2Id, name: "CC-RT-BLE", customName: "Wohnzimmer • Fenster", rssi: -71, targetTemperature: 19.5, valvePosition: 18, isManual: false, isBoost: false, isHoliday: false, isLowBattery: false, isWindowOpen: false, isLocked: false, roomName: "Wohnzimmer", comfortTemperature: 21.5, ecoTemperature: 17.5, lastUpdated: now, lastSyncedDate: now, weeklySchedule: livingWeek, syncedScheduleDays: Set(0..<7)),
+            Thermostat(id: kidsId, name: "CC-RT-BLE", customName: "Kinderzimmer", rssi: -79, targetTemperature: 20.0, valvePosition: 25, isManual: false, isBoost: false, isHoliday: false, isLowBattery: false, isWindowOpen: false, isLocked: true, roomName: "Kinderzimmer", comfortTemperature: 21.0, ecoTemperature: 17.0, lastUpdated: now, lastSyncedDate: now, weeklySchedule: kidsWeek, syncedScheduleDays: Set(0..<7)),
+            Thermostat(id: bathId, name: "CC-RT-BLE", customName: "Badezimmer", rssi: -88, targetTemperature: 23.0, valvePosition: 80, isManual: false, isBoost: true, isHoliday: false, isLowBattery: true, isWindowOpen: false, isLocked: false, roomName: "Badezimmer", comfortTemperature: 23.0, ecoTemperature: 18.0, lastUpdated: now, lastSyncedDate: now, weeklySchedule: bathWeek, syncedScheduleDays: Set(0..<7))
+        ]
+        
+        var devs: [DiscoveredDevice] = []
+        for t in demoList {
+            demoThermostats[t.id] = t
+            devs.append(DiscoveredDevice(
+                id: t.id,
+                peripheral: nil,
+                name: t.name,
+                customName: t.customName,
+                roomName: t.roomName,
+                rssi: t.rssi,
+                lastSeen: now,
+                isPairingCandidate: false,
+                lastTemperature: t.targetTemperature,
+                isManual: t.isManual,
+                isBoost: t.isBoost,
+                isHoliday: t.isHoliday,
+                valvePosition: t.valvePosition,
+                isLowBattery: t.isLowBattery,
+                isLocked: t.isLocked
+            ))
+        }
+        
+        discoveredDevices = devs
+        thermostat = demoList.first
+        isConnected = true
+        isConnecting = false
+        statusMessage = "Demo-Modus aktiv (Beispieldaten)"
+        AppLogger.shared.log("SYSTEM", "Demo-Modus mit \(demoList.count) Beispielgeräten gestartet")
+    }
+    
+    /// Beendet den Demo-Modus und stellt den vorherigen Echtzustand wieder her
+    public func exitDemoMode() {
+        guard isDemoMode else { return }
+        isDemoMode = false
+        demoThermostats.removeAll()
+        isConnected = false
+        isConnecting = false
+        identifyingDeviceId = nil
+        sceneResultBanner = nil
+        sceneProgressText = ""
+        isRunningScene = false
+        discoveredDevices = realDevicesBackup
+        thermostat = realThermostatBackup
+        realDevicesBackup.removeAll()
+        realThermostatBackup = nil
+        if discoveredDevices.isEmpty {
+            loadPersistedDevicesIntoList()
+        }
+        statusMessage = "Demo-Modus beendet"
+        AppLogger.shared.log("SYSTEM", "Demo-Modus beendet")
+        if centralManager.state == .poweredOn {
+            startScan()
+        }
     }
     
     // MARK: - Gerät löschen & wiederherstellen
@@ -924,11 +1070,13 @@ public class ThermostatManager: NSObject, ObservableObject {
             AppLogger.shared.log("RESTORE", "Persönliche App-Einstellungen erfolgreich aus Sicherung übernommen")
         }
         
-        // Eigene Vorlagen & Heizverlauf wiederherstellen (falls in Sicherung enthalten)
-        if backup.customTemplates != nil || backup.heatingHistory != nil {
+        // Eigene Vorlagen, Szenen, Urlaube & Heizverlauf wiederherstellen (falls in Sicherung enthalten)
+        if backup.customTemplates != nil || backup.heatingHistory != nil || backup.customScenes != nil || backup.plannedHolidays != nil {
             HeatingHistoryStore.shared.replaceOrMerge(
                 history: backup.heatingHistory ?? [],
                 templates: backup.customTemplates ?? [],
+                scenes: backup.customScenes ?? [],
+                holidays: backup.plannedHolidays ?? [],
                 clearExisting: clearExisting
             )
         }
@@ -946,6 +1094,10 @@ public class ThermostatManager: NSObject, ObservableObject {
     // MARK: - Scan- und Verbindungssteuerung
     
     public func startScan() {
+        if isDemoMode {
+            statusMessage = "Demo-Modus aktiv (Beispieldaten)"
+            return
+        }
         guard centralManager.state == .poweredOn else {
             statusMessage = "Bluetooth ist nicht eingeschaltet"
             return
@@ -1028,6 +1180,13 @@ public class ThermostatManager: NSObject, ObservableObject {
                 isBoost: device.isBoost ?? false,
                 roomName: room
             )
+        }
+        
+        if isDemoMode {
+            isConnected = true
+            isConnecting = false
+            statusMessage = "Demo verbunden: \(device.displayName)"
+            return
         }
         
         // Falls noch nicht mit genau diesem Thermostat verbunden, Verbindung aufbauen
@@ -1222,6 +1381,22 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Setzt die Zieltemperatur (4.5°C bis 30.0°C in 0.5°C Schritten)
     public func setTemperature(_ temperature: Double) {
+        if isDemoMode {
+            let clamped = max(4.5, min(30.0, temperature))
+            thermostat?.targetTemperature = clamped
+            thermostat?.isBoost = false
+            thermostat?.isHoliday = false
+            thermostat?.isManual = true
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].lastTemperature = clamped
+                discoveredDevices[idx].isBoost = false
+                discoveredDevices[idx].isHoliday = false
+                discoveredDevices[idx].isManual = true
+            }
+            saveCurrentState()
+            statusMessage = "Demo: \(String(format: "%.1f", clamped))°C gesetzt"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden – letzte Online-Temperatur bleibt erhalten"
             return
@@ -1244,6 +1419,19 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Modus umschalten: Manuell (0x40 | Temp*2) oder Auto (0x00)
     public func setMode(manual: Bool) {
+        if isDemoMode {
+            thermostat?.isManual = manual
+            thermostat?.isBoost = false
+            thermostat?.isHoliday = false
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].isManual = manual
+                discoveredDevices[idx].isBoost = false
+                discoveredDevices[idx].isHoliday = false
+            }
+            saveCurrentState()
+            statusMessage = manual ? "Demo: Manuell aktiv" : "Demo: Auto aktiv"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1271,6 +1459,17 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Boost-Modus aktivieren (0x01) oder beenden (0x00)
     public func setBoost(active: Bool) {
+        if isDemoMode {
+            thermostat?.isBoost = active
+            thermostat?.valvePosition = active ? 80 : 25
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].isBoost = active
+                discoveredDevices[idx].valvePosition = active ? 80 : 25
+            }
+            saveCurrentState()
+            statusMessage = active ? "Demo: Boost aktiviert (80%)" : "Demo: Boost beendet"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1297,6 +1496,20 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Komfort-Temperatur aktivieren (0x43)
     public func setComfort() {
+        if isDemoMode {
+            let temp = thermostat?.comfortTemperature ?? 21.0
+            thermostat?.targetTemperature = temp
+            thermostat?.isBoost = false
+            thermostat?.isHoliday = false
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].lastTemperature = temp
+                discoveredDevices[idx].isBoost = false
+                discoveredDevices[idx].isHoliday = false
+            }
+            saveCurrentState()
+            statusMessage = "Demo: Komfort (\(String(format: "%.1f", temp))°C)"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1309,6 +1522,20 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Eco-Temperatur aktivieren (0x44)
     public func setEco() {
+        if isDemoMode {
+            let temp = thermostat?.ecoTemperature ?? 17.0
+            thermostat?.targetTemperature = temp
+            thermostat?.isBoost = false
+            thermostat?.isHoliday = false
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].lastTemperature = temp
+                discoveredDevices[idx].isBoost = false
+                discoveredDevices[idx].isHoliday = false
+            }
+            saveCurrentState()
+            statusMessage = "Demo: Eco (\(String(format: "%.1f", temp))°C)"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1321,6 +1548,23 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Urlaubs- & Abwesenheitsmodus (0x40) mit fester Temperatur bis Enddatum/-uhrzeit aktivieren
     public func setHolidayMode(temperature: Double, until endDate: Date) {
+        if isDemoMode {
+            let clamped = max(4.5, min(30.0, temperature))
+            thermostat?.isHoliday = true
+            thermostat?.isManual = false
+            thermostat?.isBoost = false
+            thermostat?.targetTemperature = clamped
+            thermostat?.holidayEndDate = endDate
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].lastTemperature = clamped
+                discoveredDevices[idx].isHoliday = true
+                discoveredDevices[idx].isManual = false
+                discoveredDevices[idx].isBoost = false
+            }
+            saveCurrentState()
+            statusMessage = "Demo: Urlaubsmodus (\(String(format: "%.1f", clamped))°C)"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1381,6 +1625,34 @@ public class ThermostatManager: NSObject, ObservableObject {
     /// Steuert eine Liste von Thermostaten nacheinander mit der gewählten Szene an
     public func runScene(_ scene: HeatingScene, devices: [DiscoveredDevice]) {
         guard !isRunningScene, !devices.isEmpty else { return }
+        
+        if isDemoMode {
+            isRunningScene = true
+            sceneBannerHideWorkItem?.cancel()
+            sceneResultBanner = nil
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                for (idx, dev) in devices.enumerated() {
+                    self.sceneProgressText = "\(scene.title): \(dev.displayName) (\(idx + 1)/\(devices.count))"
+                    self.selectAndConnect(to: dev)
+                    switch scene {
+                    case .syncAll: self.syncClockAndQueryStatus()
+                    case .eco: self.setEco()
+                    case .auto: self.setMode(manual: false)
+                    case .comfort: self.setComfort()
+                    case .summerOff: self.setTemperature(4.5)
+                    }
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                }
+                self.isRunningScene = false
+                self.sceneProgressText = ""
+                let banner = "✓ \(scene.title): \(devices.count)/\(devices.count)"
+                self.sceneResultBanner = banner
+                self.statusMessage = banner
+                self.scheduleSceneBannerHide(after: 4.0)
+            }
+            return
+        }
         
         // Erreichbare Geräte (nach Signalstärke) zuerst, danach übrige
         let reachable = devices.filter { $0.isRecentlySeen }.sorted { $0.rssi > $1.rssi }
@@ -1592,8 +1864,132 @@ public class ThermostatManager: NSObject, ObservableObject {
         return ok
     }
     
+    /// Identifiziert ein Thermostat über einen kurzen Boost-Impuls (Stellmotor-Geräusch & „bOO“ im Display)
+    @MainActor
+    public func identifyDevice(_ device: DiscoveredDevice) {
+        guard identifyingDeviceId == nil, !isRunningScene else { return }
+        identifyingDeviceId = device.id
+        AppSettingsManager.shared.triggerHapticFeedback()
+        
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            defer { self.identifyingDeviceId = nil }
+            
+            if self.isDemoMode {
+                self.statusMessage = "Demo: „\(device.displayName)“ reagiert (Stellmotor/Display)"
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                let banner = "✓ \(device.displayName) angestoßen (Stellmotor/Display)"
+                self.sceneResultBanner = banner
+                self.statusMessage = banner
+                self.scheduleSceneBannerHide(after: 4.0)
+                return
+            }
+            
+            let wasBoost = device.isBoost ?? self.loadSavedState(for: device.id)?.isBoost ?? false
+            self.statusMessage = "Identifiziere \(device.displayName)..."
+            let ok = await self.performIntentCommand(deviceId: device.id) { mgr in
+                mgr.setBoost(active: !wasBoost)
+            }
+            if ok {
+                try? await Task.sleep(nanoseconds: wasBoost ? 1_500_000_000 : 2_200_000_000)
+                _ = await self.performIntentCommand(deviceId: device.id) { mgr in
+                    mgr.setBoost(active: wasBoost)
+                }
+                AppLogger.shared.log("CMD", "Thermostat '\(device.displayName)' identifiziert (Stellmotor-Impuls)")
+                let banner = "✓ \(device.displayName) angestoßen (Stellmotor/Display)"
+                self.sceneResultBanner = banner
+                self.statusMessage = banner
+                self.scheduleSceneBannerHide(after: 4.0)
+            } else {
+                self.statusMessage = "\(device.displayName) konnte nicht erreicht werden"
+            }
+        }
+    }
+    
+    /// Führt eine selbst definierte Heizszene nacheinander auf allen passenden Räumen aus
+    @MainActor
+    public func runCustomScene(_ scene: CustomHeatingScene, accessibleDevices: [DiscoveredDevice]) {
+        guard !isRunningScene else { return }
+        let deviceMap = Dictionary(uniqueKeysWithValues: accessibleDevices.map { ($0.id, $0) })
+        let matched = scene.rules.compactMap { rule -> (CustomSceneRoomRule, DiscoveredDevice)? in
+            guard let dev = deviceMap[rule.deviceId] else { return nil }
+            return (rule, dev)
+        }
+        guard !matched.isEmpty else {
+            statusMessage = "Keine erreichbaren Geräte in „\(scene.name)“"
+            return
+        }
+        
+        let ordered = matched.filter { $0.1.isRecentlySeen }.sorted { $0.1.rssi > $1.1.rssi }
+            + matched.filter { !$0.1.isRecentlySeen }
+        
+        isRunningScene = true
+        sceneBannerHideWorkItem?.cancel()
+        sceneResultBanner = nil
+        
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            var succeeded = 0
+            for (idx, pair) in ordered.enumerated() {
+                let (rule, dev) = pair
+                self.sceneProgressText = "\(scene.name): \(dev.displayName) (\(idx + 1)/\(ordered.count))"
+                self.statusMessage = self.sceneProgressText
+                let ok = await self.performIntentCommand(deviceId: dev.id) { mgr in
+                    switch rule.actionType {
+                    case .setTemperature: mgr.setTemperature(rule.temperature)
+                    case .eco: mgr.setEco()
+                    case .auto: mgr.setMode(manual: false)
+                    case .comfort: mgr.setComfort()
+                    case .boost: mgr.setBoost(active: true)
+                    case .off: mgr.setTemperature(4.5)
+                    }
+                }
+                if ok { succeeded += 1 }
+                try? await Task.sleep(nanoseconds: self.isDemoMode ? 120_000_000 : 250_000_000)
+            }
+            self.isRunningScene = false
+            self.sceneProgressText = ""
+            let banner = "✓ \(scene.name): \(succeeded)/\(ordered.count)"
+            self.sceneResultBanner = banner
+            self.statusMessage = banner
+            self.scheduleSceneBannerHide(after: 4.5)
+            if succeeded > 0 && !self.isDemoMode {
+                StoreManager.shared.recordSuccessfulActionAndMaybeRequestReview()
+                self.publishWidgetSnapshots()
+            }
+        }
+    }
+    
+    /// Überträgt einen vorgemerkten Urlaub sofort an alle gewählten (oder alle zugänglichen) Thermostate
+    @MainActor
+    public func activatePlannedHoliday(_ holiday: PlannedHoliday, accessibleDevices: [DiscoveredDevice]) {
+        let targets = holiday.deviceIds.isEmpty
+            ? accessibleDevices
+            : accessibleDevices.filter { holiday.deviceIds.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        applyRoomAction(roomName: holiday.title, label: "Urlaub", devices: targets) {
+            $0.setHolidayMode(temperature: holiday.temperature, until: holiday.endDate)
+        }
+    }
+    
+    private func scheduleSceneBannerHide(after delay: TimeInterval) {
+        sceneBannerHideWorkItem?.cancel()
+        let hideWork = DispatchWorkItem { [weak self] in self?.sceneResultBanner = nil }
+        sceneBannerHideWorkItem = hideWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: hideWork)
+    }
+    
     /// Kindersicherung ein-/ausschalten
     public func setLock(locked: Bool) {
+        if isDemoMode {
+            thermostat?.isLocked = locked
+            if let id = thermostat?.id, let idx = discoveredDevices.firstIndex(where: { $0.id == id }) {
+                discoveredDevices[idx].isLocked = locked
+            }
+            saveCurrentState()
+            statusMessage = locked ? "Demo: Tastensperre aktiv" : "Demo: Tastensperre aus"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1611,6 +2007,13 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Temperatur-Offset (-3.5°C bis +3.5°C in 0.5°C Schritten) per 0x13 setzen
     public func setOffsetTemperature(_ offset: Double) {
+        if isDemoMode {
+            let clamped = min(3.5, max(-3.5, (round(offset * 2.0) / 2.0)))
+            thermostat?.offsetTemperature = clamped
+            saveCurrentState()
+            statusMessage = "Demo: Offset \(String(format: "%+.1f", clamped))°C"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1628,6 +2031,15 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Fenster-Auf-Erkennung konfigurieren per 0x14: Absenktemperatur (5-30°C) & Dauer (5-60 Min)
     public func setWindowOpenConfig(temperature: Double, durationMinutes: Int) {
+        if isDemoMode {
+            let clampedTemp = min(30.0, max(5.0, temperature))
+            let clampedMinutes = min(60, max(5, (durationMinutes / 5) * 5))
+            thermostat?.windowOpenTemperature = clampedTemp
+            thermostat?.windowOpenDurationMinutes = clampedMinutes
+            saveCurrentState()
+            statusMessage = "Demo: Fenster-Auf (\(String(format: "%.1f", clampedTemp))°C, \(clampedMinutes) Min)"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1649,6 +2061,15 @@ public class ThermostatManager: NSObject, ObservableObject {
     
     /// Komfort- und Eco-Temperaturen im internen Speicher des Thermostats ablegen (0x11)
     public func setComfortEcoConfig(comfort: Double, eco: Double) {
+        if isDemoMode {
+            let clampedComfort = min(30.0, max(5.0, comfort))
+            let clampedEco = min(30.0, max(5.0, eco))
+            thermostat?.comfortTemperature = clampedComfort
+            thermostat?.ecoTemperature = clampedEco
+            saveCurrentState()
+            statusMessage = "Demo: Komfort & Eco gespeichert"
+            return
+        }
         guard isConnected, commandCharacteristic != nil else {
             statusMessage = "Nicht verbunden"
             return
@@ -1674,6 +2095,12 @@ public class ThermostatManager: NSObject, ObservableObject {
         if let idx = discoveredDevices.firstIndex(where: { $0.id == deviceId }) {
             let current = discoveredDevices[idx].lastTemperature ?? 20.0
             let target = min(30.0, max(4.5, (round((current + delta) * 2.0) / 2.0)))
+            
+            if isDemoMode {
+                selectAndConnect(to: discoveredDevices[idx])
+                setTemperature(target)
+                return
+            }
             
             // Wenn bereits verbunden, sofort Sollwert setzen
             if isConnected && connectedPeripheral?.identifier == deviceId && commandCharacteristic != nil {
@@ -1722,6 +2149,19 @@ public class ThermostatManager: NSObject, ObservableObject {
             deduped.append(entry)
         }
         
+        if isDemoMode {
+            if thermostat != nil {
+                for entry in deduped {
+                    if let sIdx = thermostat?.weeklySchedule.firstIndex(where: { $0.dayIndex == entry.dayIndex }) {
+                        thermostat?.weeklySchedule[sIdx].slots = entry.slots
+                        thermostat?.syncedScheduleDays.insert(entry.dayIndex)
+                    }
+                }
+                saveCurrentState()
+            }
+            statusMessage = "Demo: Wochenplan aktualisiert"
+            return true
+        }
         guard isConnected, commandCharacteristic != nil else {
             let label = deduped.count == 1
                 ? DaySchedule.dayNames[min(max(0, deduped[0].dayIndex), 6)]
@@ -1860,6 +2300,10 @@ public class ThermostatManager: NSObject, ObservableObject {
         let now = Date()
         thermostat?.lastSyncedDate = now
         saveCurrentState()
+        if isDemoMode {
+            statusMessage = "Demo: Uhrzeit & Status aktuell"
+            return
+        }
         
         let calendar = Calendar.current
         let year = UInt8(calendar.component(.year, from: now) - 2000)
@@ -2144,6 +2588,13 @@ extension ThermostatManager: CBCentralManagerDelegate {
     /// Führt einen Befehl für Siri / Apple Kurzbefehle asynchron über CoreBluetooth aus
     @MainActor
     public func performIntentCommand(deviceId: UUID, action: @escaping (ThermostatManager) -> Void) async -> Bool {
+        if isDemoMode {
+            guard let dev = discoveredDevices.first(where: { $0.id == deviceId }) else { return false }
+            selectAndConnect(to: dev)
+            action(self)
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            return true
+        }
         // Warten, bis CoreBluetooth hochgefahren ist (max. 2s bei Kaltstart durch Siri)
         for _ in 0..<10 {
             if bluetoothState == .poweredOn { break }
